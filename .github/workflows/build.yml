@@ -13,6 +13,10 @@ jobs:
   android:
     name: Android APK
     runs-on: ubuntu-latest
+    env:
+      NEMETRON_PRIVATE_PEM: ${{ secrets.NEMETRON_PRIVATE_PEM }}
+      NEMETRON_CERTIFICATE_PEM: ${{ secrets.NEMETRON_CERTIFICATE_PEM }}
+      NEMETRON_SIGNING_PASSWORD: ${{ secrets.NEMETRON_SIGNING_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,25 +42,55 @@ jobs:
             "https://cdn.cnbj3-fusion.fds.api.mi-img.com/quickapp-vela/interconnect_dev_test_demo.zip" \
             --output "$archive"
           aar_entry="$(unzip -Z1 "$archive" | grep -E '(^|/)xms-wearable-lib_1\.4_release\.aar$' | head -n 1)"
-          if [[ -z "$aar_entry" ]]; then
-            echo "Xiaomi AAR was not found in the official demo archive." >&2
-            exit 1
-          fi
+          if [[ -z "$aar_entry" ]]; then echo "Xiaomi AAR missing" >&2; exit 1; fi
           mkdir -p NemetronBridge/app/libs
           unzip -p "$archive" "$aar_entry" > NemetronBridge/app/libs/xms-wearable-lib_1.4_release.aar
           test -s NemetronBridge/app/libs/xms-wearable-lib_1.4_release.aar
-      - name: Build debug APK
+      - name: Prepare shared release signing
+        id: signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$NEMETRON_PRIVATE_PEM" && -z "$NEMETRON_CERTIFICATE_PEM" && -z "$NEMETRON_SIGNING_PASSWORD" ]]; then
+            echo "No signing secrets configured; building a debug APK."
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ -z "$NEMETRON_PRIVATE_PEM" || -z "$NEMETRON_CERTIFICATE_PEM" || -z "$NEMETRON_SIGNING_PASSWORD" ]]; then
+            echo "Configure all three NEMETRON signing secrets." >&2; exit 1
+          fi
+          printf '%s' "$NEMETRON_PRIVATE_PEM" > "$RUNNER_TEMP/private.pem"
+          printf '%s' "$NEMETRON_CERTIFICATE_PEM" > "$RUNNER_TEMP/certificate.pem"
+          a="$(openssl pkey -in "$RUNNER_TEMP/private.pem" -pubout -outform DER | sha256sum | cut -d ' ' -f 1)"
+          b="$(openssl x509 -in "$RUNNER_TEMP/certificate.pem" -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum | cut -d ' ' -f 1)"
+          [[ "$a" == "$b" ]] || { echo "PEM key and certificate do not match" >&2; exit 1; }
+          openssl pkcs12 -export -in "$RUNNER_TEMP/certificate.pem" -inkey "$RUNNER_TEMP/private.pem" -name nemetron -out "$RUNNER_TEMP/android-signing.p12" -passout env:NEMETRON_SIGNING_PASSWORD
+          echo "mode=release" >> "$GITHUB_OUTPUT"
+      - name: Build signed release APK
+        if: steps.signing.outputs.mode == 'release'
+        env:
+          ANDROID_SIGNING_STORE_FILE: ${{ runner.temp }}/android-signing.p12
+          ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.NEMETRON_SIGNING_PASSWORD }}
+          ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.NEMETRON_SIGNING_PASSWORD }}
+          ANDROID_SIGNING_KEY_ALIAS: nemetron
+        run: gradle --no-daemon -p NemetronBridge :app:assembleRelease
+      - name: Build debug APK (no release secrets)
+        if: steps.signing.outputs.mode == 'debug'
         run: gradle --no-daemon -p NemetronBridge :app:assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: nemetron-bridge-debug-apk
-          path: NemetronBridge/app/build/outputs/apk/debug/*.apk
+          name: nemetron-bridge-${{ steps.signing.outputs.mode }}-apk
+          path: NemetronBridge/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
   watch:
     name: Xiaomi Watch RPK
     runs-on: ubuntu-latest
+    env:
+      NEMETRON_PRIVATE_PEM: ${{ secrets.NEMETRON_PRIVATE_PEM }}
+      NEMETRON_CERTIFICATE_PEM: ${{ secrets.NEMETRON_CERTIFICATE_PEM }}
+      NEMETRON_SIGNING_PASSWORD: ${{ secrets.NEMETRON_SIGNING_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -67,12 +101,35 @@ jobs:
       - name: Install dependencies
         working-directory: NemetronWatch
         run: npm install
-      - name: Build watch app
+      - name: Prepare shared release signing
+        id: signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$NEMETRON_PRIVATE_PEM" && -z "$NEMETRON_CERTIFICATE_PEM" && -z "$NEMETRON_SIGNING_PASSWORD" ]]; then
+            echo "No signing secrets configured; building a debug RPK."
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ -z "$NEMETRON_PRIVATE_PEM" || -z "$NEMETRON_CERTIFICATE_PEM" || -z "$NEMETRON_SIGNING_PASSWORD" ]]; then
+            echo "Configure all three NEMETRON signing secrets." >&2; exit 1
+          fi
+          mkdir -p NemetronWatch/sign/release
+          printf '%s' "$NEMETRON_PRIVATE_PEM" > NemetronWatch/sign/release/private.pem
+          printf '%s' "$NEMETRON_CERTIFICATE_PEM" > NemetronWatch/sign/release/certificate.pem
+          chmod 600 NemetronWatch/sign/release/private.pem NemetronWatch/sign/release/certificate.pem
+          echo "mode=release" >> "$GITHUB_OUTPUT"
+      - name: Build signed release RPK
+        if: steps.signing.outputs.mode == 'release'
+        working-directory: NemetronWatch
+        run: npm run release
+      - name: Build debug RPK (no release secrets)
+        if: steps.signing.outputs.mode == 'debug'
         working-directory: NemetronWatch
         run: npm run build
       - name: Upload watch package
         uses: actions/upload-artifact@v4
         with:
-          name: nemetron-watch-rpk
+          name: nemetron-watch-${{ steps.signing.outputs.mode }}-rpk
           path: NemetronWatch/dist/**
           if-no-files-found: error
