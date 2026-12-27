@@ -2,27 +2,27 @@
   <div class="screen">
     <div class="top">
       <div class="brand-mark">
-        <text class="mark-letter">N</text>
+        <text class="mark-letter">Н</text>
       </div>
-      <text class="eyebrow">PERSONAL AI COMPANION</text>
+      <text class="eyebrow">ВАШ ЛИЧНЫЙ ИИ-ПОМОЩНИК</text>
     </div>
 
     <div class="hero">
-      <text class="hello">HELLO.</text>
-      <text class="name">Nemetron AI</text>
-      <text class="description">Your smart companion</text>
-      <text class="description second">always with you.</text>
+      <text class="hello">Привет!</text>
+      <text class="name">Я Nemetron</text>
+      <text class="description">Твой умный помощник</text>
+      <text class="description second">всегда рядом.</text>
     </div>
 
     <div class="status-card">
       <div class="status-row">
         <div class="status-dot"></div>
-        <text class="status-title">SYSTEM ONLINE</text>
+        <text class="status-title">СИСТЕМА ГОТОВА</text>
       </div>
-      <text class="status-note">Ready when you are</text>
+      <text class="status-note">Рад знакомству</text>
     </div>
 
-    <text class="footer">THINK CLEAR. GO FURTHER.</text>
+    <text class="footer">ДУМАЙ. СОЗДАВАЙ. ОТКРЫВАЙ.</text>
   </div>
 </template>
 
