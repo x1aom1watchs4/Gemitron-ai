@@ -1,177 +1,35 @@
 <template>
-  <div class="root">
-    <div class="col" if="{{splash}}">
-      <text class="hi">Привет, чем на этот раз займёмся?</text>
-    </div>
-    <div class="col" else>
-      <text class="chip" onclick="nextModel">{{online ? '●' : '○'}} {{modelName}}</text>
-      <list class="chat" id="chat">
-        <list-item type="m" class="item" for="{{messages}}">
-          <text class="who">{{$item.role == 'user' ? 'Вы' : 'Nemetron AI'}}</text>
-          <text class="{{$item.role}}">{{$item.text || '…'}}</text>
-        </list-item>
-      </list>
-      <div class="bar">
-        <image class="btnImg" src="/common/idea.png" onclick="quick" />
-        <image class="btnImg" src="/common/more.png" onclick="more" />
-        <image class="btnImg" src="/common/new.png" onclick="reset" />
-      </div>
-    </div>
+  <div class="page">
+    <text class="title">Nemetron AI</text>
+    <text class="status">Vela запускается</text>
+    <text class="note">Диагностическая версия</text>
   </div>
 </template>
-<script>
-import interconnect from '@system.interconnect'
-import storage from '@system.storage'
 
-function safeParse(value, fallback) {
-  if (typeof value !== 'string' || !value) return fallback
-  try { return JSON.parse(value) } catch (e) { return fallback }
-}
-
-export default {
-  private: { splash: true, online: false, busy: false, messages: [], models: [], index: 0, modelName: 'Нет модели' },
-  onInit() {
-    // Render the first screen before touching watch services.
-    this.splash = true
-    this.online = false
-    this.modelName = 'Запуск...'
-    setTimeout(() => {
-      this.splash = false
-      setTimeout(() => { this.startServices() }, 350)
-    }, 700)
-  },
-  startServices() {
-    this.loadSavedData()
-    setTimeout(() => { this.connectBridge() }, 300)
-  },
-  loadSavedData() {
-    try {
-      storage.get({ key: 'chat', success: (v) => {
-        const saved = safeParse(v, [])
-        this.messages = Array.isArray(saved) ? saved.filter((x) => x && typeof x.text === 'string').slice(-6).map((x) => ({ role: x.role === 'user' ? 'user' : 'assistant', text: x.text.slice(0, 1200) })) : []
-      }, fail: () => { this.messages = [] } })
-    } catch (e) { this.messages = [] }
-    try {
-      storage.get({ key: 'model', success: (v) => {
-        const saved = safeParse(v, null)
-        if (saved && typeof saved.id === 'string' && typeof saved.n === 'string') {
-          this.model = saved
-          this.modelName = saved.n.slice(0, 32)
-        }
-      }, fail: () => {} })
-    } catch (e) {}
-  },
-  connectBridge() {
-    try {
-      this.conn = interconnect.instance()
-      if (!this.conn) throw new Error('Bridge unavailable')
-      this.conn.onopen = () => { this.online = true; this.send({ t: 'models' }) }
-      this.conn.onclose = this.conn.onerror = () => { this.online = false; this.busy = false }
-      this.conn.onmessage = (e) => {
-        const data = e && typeof e.data === 'string' ? safeParse(e.data, null) : (e ? e.data : null)
-        if (data && typeof data === 'object') this.receive(data)
-      }
-    } catch (e) {
-      this.online = false
-      this.modelName = 'Нет связи с Bridge'
-    }
-  },
-  send(data) {
-    if (!this.conn || typeof this.conn.send !== 'function') {
-      this.online = false
-      this.busy = false
-      this.modelName = 'Нет связи с Bridge'
-      return
-    }
-    try {
-      this.conn.send({ data, success: () => { this.online = true }, fail: () => {
-        this.online = false
-        this.busy = false
-        this.modelName = 'Нет связи с Bridge'
-      } })
-    } catch (e) {
-      this.online = false
-      this.busy = false
-    }
-  },
-  receive(m) {
-    if (!m || typeof m.t !== 'string') return
-    this.online = true
-    if (m.t === 'models') {
-      this.models = Array.isArray(m.list) ? m.list.filter((x) => x && typeof x.id === 'string' && typeof x.n === 'string') : []
-      if (!this.models.length) { this.modelName = 'Нет модели'; return }
-      const i = this.models.findIndex((x) => this.model && x.id === this.model.id)
-      this.pick(i < 0 ? 0 : i)
-    } else if (m.t === 'say' && typeof m.s === 'string') {
-      this.ask(m.s)
-    } else if (m.id !== this.reqId) return
-    else if (m.t === 'delta' && typeof m.s === 'string') this.append(m.s)
-    else if (m.t === 'err') { this.append('Ошибка: ' + String(m.s || 'неизвестная ошибка')); this.finish() }
-    else if (m.t === 'done') this.finish()
-  },
-  pick(i) {
-    if (!this.models.length || !this.models[i]) return
-    this.index = i
-    this.model = this.models[i]
-    this.modelName = String(this.model.n).slice(0, 32)
-    try { storage.set({ key: 'model', value: JSON.stringify(this.model) }) } catch (e) {}
-  },
-  nextModel() {
-    if (this.models.length) this.pick((this.index + 1) % this.models.length)
-    else this.send({ t: 'models' })
-  },
-  quick() { this.ask('Предложи одну интересную идею на сегодня.') },
-  more() { this.ask('Продолжай.') },
-  reset() {
-    this.messages = []
-    this.busy = false
-    this.reqId = 0
-    this.save()
-  },
-  ask(text) {
-    if (this.busy || !this.model || typeof text !== 'string' || !text) return
-    this.busy = true
-    this.reqId = Date.now()
-    const base = this.messages.slice(-5)
-    base.push({ role: 'user', text: text.slice(0, 500) })
-    const history = base.slice(-4).filter((x) => x && typeof x.text === 'string')
-    this.messages = base.slice(-9).concat({ role: 'assistant', text: '' }).slice(-10)
-    this.send({ t: 'ask', id: this.reqId, provider: this.model.p, model: this.model.id, messages: history })
-    this.save()
-  },
-  append(s) {
-    if (!this.messages.length || typeof s !== 'string') return
-    const i = this.messages.length - 1
-    if (this.messages[i].role !== 'assistant') return
-    const current = this.messages[i].text || ''
-    if (current.length >= 1200) return
-    const next = (current + s).slice(0, 1200)
-    this.messages.splice(i, 1, { role: 'assistant', text: next })
-  },
-  finish() {
-    this.busy = false
-    this.save()
-  },
-  save() {
-    const safe = this.messages.slice(-6).map((x) => ({
-      role: x.role === 'user' ? 'user' : 'assistant',
-      text: String(x.text || '').slice(0, 1200)
-    }))
-    try { storage.set({ key: 'chat', value: JSON.stringify(safe) }) } catch (e) {}
-  }
-}
-</script>
 <style>
-.root { width: 466px; height: 466px; background-color: #121218; }
-.col { width: 466px; height: 466px; flex-direction: column; align-items: center; justify-content: center; }
-.hi { width: 320px; color: #e8e5ff; font-size: 30px; text-align: center; }
-.chip { margin-top: 24px; max-width: 300px; height: 48px; padding: 0 20px; border-radius: 24px; background-color: #2b2942; color: #c9bfff; font-size: 22px; lines: 1; }
-.chat { width: 390px; height: 280px; margin: 10px 0; }
-.item { flex-direction: column; margin-bottom: 12px; }
-.who { color: #8f8ca8; font-size: 18px; }
-.user, .assistant { width: 390px; padding: 12px; border-radius: 20px; font-size: 23px; color: #ffffff; }
-.user { background-color: #3448a8; }
-.assistant { background-color: #2b2942; }
-.bar { width: 360px; height: 72px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.btnImg { width: 112px; height: 50px; }
+.page {
+  width: 466px;
+  height: 466px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: #121218;
+}
+.title {
+  color: #ffffff;
+  font-size: 30px;
+  text-align: center;
+}
+.status {
+  margin-top: 20px;
+  color: #c9bfff;
+  font-size: 22px;
+  text-align: center;
+}
+.note {
+  margin-top: 12px;
+  color: #8f8ca8;
+  font-size: 16px;
+  text-align: center;
+}
 </style>
