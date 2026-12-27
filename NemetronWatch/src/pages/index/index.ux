@@ -107,7 +107,6 @@ export default {
 .empty { position: absolute; top: 290px; left: 68px; width: 330px; color: #e9e6ff; font-size: 30px; text-align: center; }
 .icon { position: absolute; width: 72px; height: 72px; border-radius: 36px; align-items: center; justify-content: center; }
 .glyph { width: 72px; height: 72px; }
-.icon:active { opacity: 0.6; }
 .left { left: 105px; top: 354px; }
 .middle { left: 197px; top: 376px; }
 .right { left: 289px; top: 354px; }
