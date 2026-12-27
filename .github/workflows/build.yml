@@ -91,7 +91,6 @@ jobs:
     env:
       NEMETRON_PRIVATE_PEM: ${{ secrets.NEMETRON_PRIVATE_PEM }}
       NEMETRON_CERTIFICATE_PEM: ${{ secrets.NEMETRON_CERTIFICATE_PEM }}
-      NEMETRON_SIGNING_PASSWORD: ${{ secrets.NEMETRON_SIGNING_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -107,13 +106,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$NEMETRON_PRIVATE_PEM" && -z "$NEMETRON_CERTIFICATE_PEM" && -z "$NEMETRON_SIGNING_PASSWORD" ]]; then
+          if [[ -z "$NEMETRON_PRIVATE_PEM" && -z "$NEMETRON_CERTIFICATE_PEM" ]]; then
             echo "No signing secrets configured; building a debug RPK."
             echo "mode=debug" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [[ -z "$NEMETRON_PRIVATE_PEM" || -z "$NEMETRON_CERTIFICATE_PEM" || -z "$NEMETRON_SIGNING_PASSWORD" ]]; then
-            echo "Configure all three NEMETRON signing secrets." >&2; exit 1
+          if [[ -z "$NEMETRON_PRIVATE_PEM" || -z "$NEMETRON_CERTIFICATE_PEM" ]]; then
+            echo "Configure both NEMETRON_PRIVATE_PEM and NEMETRON_CERTIFICATE_PEM." >&2; exit 1
           fi
           mkdir -p NemetronWatch/sign/release
           printf '%s' "$NEMETRON_PRIVATE_PEM" > NemetronWatch/sign/release/private.pem
