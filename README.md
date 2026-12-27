@@ -40,3 +40,8 @@ npm run build
 ## Подписи и секреты
 
 Не добавляйте в Git приватные ключи, PEM/JKS, API keys или пароли. Для установки RPK на реальные часы подпись Vela-приложения и Android companion должна быть согласована; CI собирает debug APK и не создаёт пользовательскую release-подпись.
+
+
+## Подписание приложения
+
+Инструкция по созданию Android Keystore, подписанию APK и отдельной подписи Xiaomi Watch RPK находится в [docs/SIGNING.md](docs/SIGNING.md).
