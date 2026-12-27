@@ -1,60 +1,152 @@
 package com.nemetron.ai
+
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.xiaomi.xms.wearable.Wearable
 import com.xiaomi.xms.wearable.auth.Permission
 import com.xiaomi.xms.wearable.message.OnMessageReceivedListener
 import kotlinx.coroutines.*
-import org.json.*
+import org.json.JSONArray
+import org.json.JSONObject
 
-class WatchLink(context: Context, private val ai: AiClient, private val status: (String) -> Unit) {
-    private val nodes = Wearable.getNodeApi(context)
-    private val auth = Wearable.getAuthApi(context)
-    private val messages = Wearable.getMessageApi(context)
+class WatchLink(
+    context: Context,
+    private val ai: AiClient,
+    private val status: (String) -> Unit
+) {
+    private val appContext = context.applicationContext
+    private val nodes = Wearable.getNodeApi(appContext)
+    private val auth = Wearable.getAuthApi(appContext)
+    private val messages = Wearable.getMessageApi(appContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var node: String? = null
-    private var job: Job? = null
-    private val listener = OnMessageReceivedListener { _, bytes -> handle(JSONObject(String(bytes))) }
+    private val handler = Handler(Looper.getMainLooper())
+    private var nodeId: String? = null
+    private var reconnectEnabled = false
+    private var connecting = false
+    private var answerJob: Job? = null
+
+    private val retry = object : Runnable {
+        override fun run() {
+            if (reconnectEnabled && nodeId == null && !connecting) findWatch()
+        }
+    }
+
+    private val listener = OnMessageReceivedListener { _, bytes ->
+        runCatching { JSONObject(String(bytes, Charsets.UTF_8)) }
+            .onSuccess(::handle)
+            .onFailure { status("Получено некорректное сообщение от часов") }
+    }
 
     fun connect() {
+        reconnectEnabled = true
+        handler.removeCallbacks(retry)
+        findWatch()
+    }
+
+    fun disconnect() {
+        reconnectEnabled = false
+        handler.removeCallbacks(retry)
+        nodeId?.let { messages.removeListener(it) }
+        nodeId = null
+        status("Отключено")
+    }
+
+    private fun scheduleRetry() {
+        if (reconnectEnabled) handler.postDelayed(retry, 5000)
+    }
+
+    private fun findWatch() {
+        if (connecting || nodeId != null) return
+        connecting = true
         nodes.connectedNodes.addOnSuccessListener { list ->
-            val id = list.firstOrNull()?.id ?: return@addOnSuccessListener status("Часы не найдены")
-            auth.requestPermission(id, Permission.DEVICE_MANAGER).addOnSuccessListener {
-                node?.let { old -> messages.removeListener(old) }
-                node = id
-                messages.addListener(id, listener)
-                    .addOnSuccessListener { status("Часы подключены") }
-                    .addOnFailureListener { status("Канал: ${it.message}") }
-            }.addOnFailureListener { status("Нет разрешения: ${it.message}") }
-        }.addOnFailureListener { status("Mi Fitness: ${it.message}") }
-    }
-    fun send(o: JSONObject) {
-        val id = node ?: return status("Сначала подключите часы")
-        messages.sendMessage(id, o.toString().toByteArray()).addOnFailureListener { status("Не отправлено: ${it.message}") }
-    }
-    private fun handle(m: JSONObject) {
-        if (m.getString("t") == "models") scope.launch {
-            val all = listOf("gemini", "openrouter").flatMap { p -> runCatching { ai.models(p).take(10) }.getOrDefault(emptyList()) }
-            send(JSONObject().put("t", "models").put("list", JSONArray(all)))
-        } else if (m.getString("t") == "ask") {
-            job?.cancel()
-            job = scope.launch {
-                val id = m.getLong("id")
-                fun reply(t: String, s: String = "") = send(JSONObject().put("t", t).put("id", id).put("s", s))
-                val buffer = StringBuilder()
-                var last = 0L
-                try {
-                    ai.stream(m.getString("provider"), m.getString("model"), m.getJSONArray("messages")) {
-                        ensureActive()
-                        buffer.append(it)
-                        if (System.currentTimeMillis() - last > 500) {
-                            reply("delta", buffer.toString()); buffer.clear(); last = System.currentTimeMillis()
+            val id = list.firstOrNull()?.id
+            if (id == null) {
+                connecting = false
+                status("Часы не найдены. Повторим поиск через 5 секунд")
+                scheduleRetry()
+                return@addOnSuccessListener
+            }
+            auth.requestPermission(id, Permission.DEVICE_MANAGER)
+                .addOnSuccessListener {
+                    messages.addListener(id, listener)
+                        .addOnSuccessListener {
+                            nodeId = id
+                            connecting = false
+                            status("Часы подключены")
                         }
+                        .addOnFailureListener {
+                            connecting = false
+                            status("Ошибка канала Xiaomi: ${it.message ?: "нет доступа"}")
+                            scheduleRetry()
+                        }
+                }
+                .addOnFailureListener {
+                    connecting = false
+                    status("Разрешение Xiaomi не получено: ${it.message ?: "отказ"}")
+                    scheduleRetry()
+                }
+        }.addOnFailureListener {
+            connecting = false
+            status("Mi Fitness / Xiaomi SDK: ${it.message ?: "часы недоступны"}")
+            scheduleRetry()
+        }
+    }
+
+    fun send(message: JSONObject) {
+        val id = nodeId
+        if (id == null) {
+            status("Сначала подключите часы через Mi Fitness")
+            return
+        }
+        messages.sendMessage(id, message.toString().toByteArray(Charsets.UTF_8))
+            .addOnFailureListener { status("Не удалось отправить сообщение: ${it.message ?: "ошибка канала"}") }
+    }
+
+    private fun handle(message: JSONObject) {
+        when (message.optString("t")) {
+            "ping" -> send(JSONObject().put("t", "pong").put("s", "Nemetron Bridge online"))
+            "models" -> scope.launch {
+                val models = JSONArray()
+                listOf("gemini", "openrouter").forEach { provider ->
+                    runCatching { ai.models(provider).take(30) }
+                        .getOrDefault(emptyList())
+                        .forEach { models.put(it) }
+                }
+                send(JSONObject().put("t", "models").put("list", models))
+            }
+            "ask" -> {
+                answerJob?.cancel()
+                answerJob = scope.launch {
+                    val requestId = message.optLong("id", System.currentTimeMillis())
+                    fun reply(type: String, text: String = "") {
+                        send(JSONObject().put("t", type).put("id", requestId).put("s", text))
                     }
-                    if (buffer.isNotEmpty()) reply("delta", buffer.toString())
-                    reply("done")
-                } catch (e: CancellationException) { throw e
-                } catch (e: java.net.UnknownHostException) { reply("err", "Нет интернета")
-                } catch (e: Exception) { reply("err", e.message ?: "Сбой запроса") }
+                    val buffer = StringBuilder()
+                    var lastSentAt = 0L
+                    try {
+                        val provider = message.getString("provider")
+                        val model = message.getString("model")
+                        val history = message.getJSONArray("messages")
+                        reply("generating")
+                        ai.stream(provider, model, history) { chunk ->
+                            ensureActive()
+                            buffer.append(chunk)
+                            val now = System.currentTimeMillis()
+                            if (now - lastSentAt >= 350 && buffer.isNotEmpty()) {
+                                reply("delta", buffer.toString())
+                                buffer.clear()
+                                lastSentAt = now
+                            }
+                        }
+                        if (buffer.isNotEmpty()) reply("delta", buffer.toString())
+                        reply("done")
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        reply("err", error.message ?: "Не удалось получить ответ")
+                    }
+                }
             }
         }
     }
