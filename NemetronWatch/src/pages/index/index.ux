@@ -17,7 +17,7 @@
           <text class="{{$item.role}}" style="color: {{$item.role == 'user' ? c.onPrimaryContainer : c.onSurface}}; background-color: {{$item.role == 'user' ? c.primaryContainer : c.surface}}">{{$item.text || '•  •  •'}}</text>
         </list-item>
       </list>
-      <text class="empty" style="color: {{c.onSurface}}" show="{{messages.length == 0}}">{{greet}}</text>
+      <text class="empty" onclick="quick" style="color: {{c.onSurface}}" show="{{messages.length == 0}}">{{greet}}</text>
       <div class="icon left" style="background-color: {{c.secondaryContainer}}" onclick="reset"><image class="glyph" src="/common/new.png"></image></div>
       <div class="icon middle" style="background-color: {{c.primaryContainer}}" onclick="openKb"><image class="glyph" src="/common/keyboard.png"></image></div>
       <div class="icon right" style="background-color: {{c.secondaryContainer}}" onclick="more"><image class="glyph" src="/common/more.png"></image></div>
