@@ -14,11 +14,10 @@
     "logLevel": "debug"
   },
   "router": {
-    "entry": "index",
+    "entry": "pages/index",
     "pages": {
-      "index": {
-        "component": "index",
-        "path": "/"
+      "pages/index": {
+        "component": "index"
       }
     }
   }
