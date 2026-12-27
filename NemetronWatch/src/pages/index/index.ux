@@ -7,7 +7,7 @@
         <text class="subbrand">AI COMPANION</text>
       </div>
       <div class="status" @click="checkConnection">
-        <div class="status-dot" style="background-color: {{ connected ? '#55E6B0' : '#FFB86B' }}"></div>
+        <div class="{{ connected ? 'status-dot online-dot' : 'status-dot offline-dot' }}"></div>
         <text class="status-text">{{ connected ? 'ONLINE' : 'LINK' }}</text>
       </div>
     </div>
@@ -24,10 +24,10 @@
         <text class="live-label">● LIVE</text>
       </div>
       <div class="providers">
-        <div class="provider" :class="provider === 'gemini' ? 'provider-active' : ''" @click="chooseGemini">
+        <div class="provider" class="{{ provider === 'gemini' ? 'provider provider-active' : 'provider' }}" @click="chooseGemini">
           <text class="provider-name">GEMINI</text>
         </div>
-        <div class="provider" :class="provider === 'openrouter' ? 'provider-active' : ''" @click="chooseRouter">
+        <div class="provider" class="{{ provider === 'openrouter' ? 'provider provider-active' : 'provider' }}" @click="chooseRouter">
           <text class="provider-name">OPENROUTER</text>
         </div>
       </div>
@@ -55,7 +55,7 @@
     </div>
 
     <div class="composer">
-      <input class="prompt" type="text" value="{{ prompt }}" placeholder="Напиши свой запрос…" @input="onPromptInput" />
+      <input class="prompt" type="text" value="{{ prompt }}" placeholder="Напиши свой запрос…" @change="onPromptInput" />
       <div class="send-button" @click="sendPrompt">
         <text class="send-icon">↑</text>
       </div>
@@ -108,6 +108,8 @@
   justify-content: center;
 }
 .status-dot { width: 6px; height: 6px; border-radius: 3px; margin-right: 5px; }
+.online-dot { background-color: #55E6B0; }
+.offline-dot { background-color: #FFB86B; }
 .status-text { color: #8DECCB; font-size: 9px; font-weight: bold; letter-spacing: 1px; }
 .welcome { margin-top: 16px; flex-direction: column; }
 .eyebrow { color: #9D91FF; font-size: 8px; letter-spacing: 2px; }
