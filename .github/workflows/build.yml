@@ -1,0 +1,80 @@
+name: Build Nemetron AI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Download Xiaomi Wearable SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/xiaomi-interconnect-demo.zip"
+          curl --fail --location --retry 3 \
+            "https://cdn.cnbj3-fusion.fds.api.mi-img.com/quickapp-vela/interconnect_dev_test_demo.zip" \
+            --output "$archive"
+          aar_entry="$(unzip -Z1 "$archive" | grep -E '(^|/)xms-wearable-lib_1\.4_release\.aar$' | head -n 1)"
+          if [[ -z "$aar_entry" ]]; then
+            echo "Xiaomi AAR was not found in the official demo archive." >&2
+            exit 1
+          fi
+          mkdir -p NemetronBridge/app/libs
+          unzip -p "$archive" "$aar_entry" > NemetronBridge/app/libs/xms-wearable-lib_1.4_release.aar
+          test -s NemetronBridge/app/libs/xms-wearable-lib_1.4_release.aar
+      - name: Build debug APK
+        run: gradle --no-daemon -p NemetronBridge :app:assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nemetron-bridge-debug-apk
+          path: NemetronBridge/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  watch:
+    name: Xiaomi Watch RPK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: NemetronWatch/package-lock.json
+      - name: Install dependencies
+        working-directory: NemetronWatch
+        run: npm install
+      - name: Build watch app
+        working-directory: NemetronWatch
+        run: npm run build
+      - name: Upload watch package
+        uses: actions/upload-artifact@v4
+        with:
+          name: nemetron-watch-rpk
+          path: NemetronWatch/dist/**
+          if-no-files-found: error
