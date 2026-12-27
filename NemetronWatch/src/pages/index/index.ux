@@ -1,7 +1,10 @@
 <template>
   <div class="page">
     <text class="title">NEMETRON</text>
-    <text class="subtitle">СТРАНИЦА РАБОТАЕТ</text>
+    <text class="label">ПРОВЕРКА КИРИЛЛИЦЫ</text>
+    <text class="sans">РУССКИЙ ТЕКСТ — SANS</text>
+    <text class="serif">РУССКИЙ ТЕКСТ — SERIF</text>
+    <text class="mono">РУССКИЙ ТЕКСТ — MONO</text>
   </div>
 </template>
 
@@ -10,22 +13,43 @@
   width: 466px;
   height: 466px;
   border-radius: 233px;
-  background-color: #E8F0FF;
+  background-color: #101020;
   flex-direction: column;
   align-items: center;
   justify-content: center;
 }
 .title {
-  color: #101020;
-  font-size: 34px;
+  color: #A99CFF;
+  font-size: 32px;
   font-weight: bold;
   text-align: center;
 }
-.subtitle {
-  margin-top: 16px;
-  color: #202040;
-  font-size: 19px;
+.label {
+  color: #FFFFFF;
+  font-size: 17px;
+  margin-top: 18px;
   text-align: center;
+}
+.sans {
+  color: #FFFFFF;
+  font-size: 15px;
+  margin-top: 16px;
+  text-align: center;
+  font-family: sans-serif;
+}
+.serif {
+  color: #FFFFFF;
+  font-size: 15px;
+  margin-top: 10px;
+  text-align: center;
+  font-family: serif;
+}
+.mono {
+  color: #FFFFFF;
+  font-size: 15px;
+  margin-top: 10px;
+  text-align: center;
+  font-family: monospace;
 }
 </style>
 
