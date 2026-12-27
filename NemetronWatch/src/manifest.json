@@ -5,9 +5,19 @@
   "versionCode": 6,
   "icon": "/common/logo.png",
   "minAPILevel": 1,
-  "deviceTypeList": ["watch"],
+  "deviceTypeList": [
+    "watch"
+  ],
   "features": [
-    { "name": "system.interconnect" }
+    {
+      "name": "system.interconnect"
+    },
+    {
+      "name": "system.storage"
+    },
+    {
+      "name": "system.vibrator"
+    }
   ],
   "config": {
     "designWidth": 466,
