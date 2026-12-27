@@ -1,1 +1,4 @@
-<script>export default {}</script>
+/**manifest**/
+<script>
+export default {}
+</script>
