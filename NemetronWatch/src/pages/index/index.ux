@@ -8,18 +8,18 @@
     </div>
 
     <div class="hero">
-      <text class="hello">Привет.</text>
-      <text class="name">Я Nemetron</text>
-      <text class="description">Твой умный помощник</text>
-      <text class="description second">всегда рядом.</text>
+      <text class="hello">HELLO.</text>
+      <text class="name">Nemetron AI</text>
+      <text class="description">Your smart companion</text>
+      <text class="description second">always with you.</text>
     </div>
 
     <div class="status-card">
       <div class="status-row">
         <div class="status-dot"></div>
-        <text class="status-title">Система запущена</text>
+        <text class="status-title">SYSTEM ONLINE</text>
       </div>
-      <text class="status-note">Готов к знакомству</text>
+      <text class="status-note">Ready when you are</text>
     </div>
 
     <text class="footer">THINK CLEAR. GO FURTHER.</text>
