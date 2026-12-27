@@ -3,6 +3,9 @@ package com.nemetron.ai
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.xiaomi.xms.wearable.Wearable
 import com.xiaomi.xms.wearable.auth.Permission
 import com.xiaomi.xms.wearable.message.OnMessageReceivedListener
@@ -103,10 +106,26 @@ class WatchLink(
             .addOnFailureListener { status("Не удалось отправить сообщение: ${it.message ?: "ошибка канала"}") }
     }
 
+    private fun sendTheme() {
+        if (android.os.Build.VERSION.SDK_INT < 31) return
+        val scheme = dynamicDarkColorScheme(appContext)
+        fun hex(color: Color) = "#%06X".format(color.toArgb() and 0xFFFFFF)
+        val palette = JSONObject()
+            .put("surface", hex(scheme.surface))
+            .put("onSurface", hex(scheme.onSurface))
+            .put("primary", hex(scheme.primary))
+            .put("primaryContainer", hex(scheme.primaryContainer))
+            .put("onPrimaryContainer", hex(scheme.onPrimaryContainer))
+            .put("secondaryContainer", hex(scheme.secondaryContainer))
+        send(JSONObject().put("t", "theme").put("c", palette))
+    }
+
     private fun handle(message: JSONObject) {
         when (message.optString("t")) {
             "ping" -> send(JSONObject().put("t", "pong").put("s", "Nemetron Bridge online"))
-            "models" -> scope.launch {
+            "models" -> {
+                sendTheme()
+                scope.launch {
                 val models = JSONArray()
                 listOf("gemini", "openrouter").forEach { provider ->
                     runCatching { ai.models(provider).take(30) }
@@ -114,6 +133,7 @@ class WatchLink(
                         .forEach { models.put(it) }
                 }
                 send(JSONObject().put("t", "models").put("list", models))
+                }
             }
             "ask" -> {
                 answerJob?.cancel()
