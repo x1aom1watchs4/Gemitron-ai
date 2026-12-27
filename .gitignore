@@ -1,0 +1,1 @@
+**/build/\n**/.gradle/\n**/node_modules/\n**/dist/\n**/local.properties\n**/*.jks\n**/*.keystore\n**/*.pem\n**/app/libs/*.aar\n
