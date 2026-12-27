@@ -1,68 +1,71 @@
 <template>
   <div class="screen">
     <div class="topbar">
-      <div class="brandmark"><text class="mark">N</text></div>
-      <div class="brandcopy">
-        <text class="brand">NEMETRON</text>
-        <text class="subbrand">AI COMPANION</text>
+      <div class="brand">
+        <div class="brand-orbit"><div class="brand-core"></div></div>
+        <text class="brand-name">NEMETRON</text>
       </div>
-      <div class="status" @click="checkConnection">
-        <div class="{{ connected ? 'status-dot online-dot' : 'status-dot offline-dot' }}"></div>
-        <text class="status-text">{{ connected ? 'ONLINE' : 'LINK' }}</text>
-      </div>
-    </div>
-
-    <div class="welcome">
-      <text class="eyebrow">YOUR INTELLIGENCE, ON WRIST</text>
-      <text class="headline">Что создадим<br/>сегодня?</text>
-      <text class="caption">Nemetron готов помочь.</text>
-    </div>
-
-    <div class="control-card">
-      <div class="card-head">
-        <text class="card-label">AI ENGINE</text>
-        <text class="live-label">● LIVE</text>
-      </div>
-      <div class="providers">
-        <div class="provider" class="{{ provider === 'gemini' ? 'provider provider-active' : 'provider' }}" @click="chooseGemini">
-          <text class="provider-name">GEMINI</text>
-        </div>
-        <div class="provider" class="{{ provider === 'openrouter' ? 'provider provider-active' : 'provider' }}" @click="chooseRouter">
-          <text class="provider-name">OPENROUTER</text>
-        </div>
-      </div>
-      <div class="model-row" @click="nextModel">
-        <div class="model-info">
-          <text class="model-caption">SELECTED MODEL</text>
-          <text class="model-name">{{ modelName }}</text>
-        </div>
-        <text class="chevron">⌄</text>
+      <div class="connection" @click="checkConnection">
+        <div class="{{ connected ? 'connection-dot is-online' : 'connection-dot' }}"></div>
+        <text class="connection-label">{{ connected ? 'CONNECTED' : 'BRIDGE' }}</text>
       </div>
     </div>
 
-    <div class="response-card">
-      <div class="response-head">
-        <text class="response-label">NEMETRON RESPONSE</text>
-        <text class="response-state">{{ busy ? 'THINKING…' : 'READY' }}</text>
+    <div class="intro">
+      <text class="greeting">Привет, чем на этот раз</text>
+      <text class="greeting greeting-second">займёмся?</text>
+    </div>
+
+    <div class="identity">
+      <div class="aura aura-large"></div>
+      <div class="aura aura-middle"></div>
+      <div class="aura aura-small"></div>
+      <div class="petal"></div>
+      <div class="identity-core"></div>
+    </div>
+
+    <div class="engine">
+      <div class="provider-switch">
+        <div class="provider-option" @click="chooseGemini">
+          <text class="{{ provider === 'gemini' ? 'provider-active' : 'provider-muted' }}">GEMINI</text>
+          <div class="{{ provider === 'gemini' ? 'provider-line active-line' : 'provider-line' }}"></div>
+        </div>
+        <div class="provider-option" @click="chooseRouter">
+          <text class="{{ provider === 'openrouter' ? 'provider-active' : 'provider-muted' }}">OPENROUTER</text>
+          <div class="{{ provider === 'openrouter' ? 'provider-line active-line' : 'provider-line' }}"></div>
+        </div>
       </div>
-      <div class="response-body">
-        <text class="response-text">{{ answer }}</text>
+      <div class="model-select" @click="nextModel">
+        <text class="model-label">МОДЕЛЬ</text>
+        <text class="model-value">{{ modelName }}</text>
+        <text class="model-hint">‹  СМЕНИТЬ  ›</text>
       </div>
-      <div class="typing-row" if="{{ busy }}">
-        <div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>
-        <text class="typing-text">Генерирую ответ</text>
+    </div>
+
+    <div class="conversation">
+      <div class="answer-heading">
+        <div class="answer-mark"></div>
+        <text class="answer-label">NEMETRON AI</text>
+        <text class="answer-state">{{ busy ? 'ДУМАЮ…' : 'ГОТОВ' }}</text>
+      </div>
+      <text class="answer-text">{{ answer }}</text>
+      <div class="thinking" if="{{ busy }}">
+        <div class="thinking-dot"></div>
+        <div class="thinking-dot"></div>
+        <div class="thinking-dot"></div>
       </div>
     </div>
 
     <div class="composer">
-      <input class="prompt" type="text" value="{{ prompt }}" placeholder="Напиши свой запрос…" @change="onPromptInput" />
+      <input class="prompt" type="text" value="{{ prompt }}" placeholder="Спросить Nemetron…" @change="onPromptInput" />
       <div class="send-button" @click="sendPrompt">
-        <text class="send-icon">↑</text>
+        <text class="send-symbol">↑</text>
       </div>
     </div>
-    <div class="bottomline">
-      <text class="hint">{{ footer }}</text>
-      <text class="version">S4 • 01</text>
+
+    <div class="footer">
+      <text class="footer-status">{{ footer }}</text>
+      <text class="footer-version">S4 · 01</text>
     </div>
   </div>
 </template>
@@ -71,134 +74,116 @@
 .screen {
   width: 466px;
   height: 466px;
-  background-color: #080B16;
+  background-color: #080912;
   flex-direction: column;
-  padding: 27px 34px 22px 34px;
+  padding: 27px 43px 22px 43px;
   justify-content: flex-start;
 }
 .topbar {
   width: 100%;
-  height: 43px;
-  flex-direction: row;
-  align-items: center;
-}
-.brandmark {
-  width: 38px;
-  height: 38px;
-  border-radius: 19px;
-  background-color: #29234D;
-  border-width: 1px;
-  border-color: #8D7BFF;
-  align-items: center;
-  justify-content: center;
-}
-.mark { color: #C6BDFF; font-size: 23px; font-weight: bold; }
-.brandcopy { flex-direction: column; margin-left: 9px; }
-.brand { color: #F4F2FF; font-size: 15px; font-weight: bold; letter-spacing: 2px; }
-.subbrand { color: #85839C; font-size: 8px; letter-spacing: 2px; margin-top: 2px; }
-.status {
-  margin-left: auto;
-  height: 25px;
-  padding-left: 9px;
-  padding-right: 9px;
-  border-radius: 14px;
-  background-color: #13251F;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-}
-.status-dot { width: 6px; height: 6px; border-radius: 3px; margin-right: 5px; }
-.online-dot { background-color: #55E6B0; }
-.offline-dot { background-color: #FFB86B; }
-.status-text { color: #8DECCB; font-size: 9px; font-weight: bold; letter-spacing: 1px; }
-.welcome { margin-top: 16px; flex-direction: column; }
-.eyebrow { color: #9D91FF; font-size: 8px; letter-spacing: 2px; }
-.headline { color: #F5F3FF; font-size: 26px; font-weight: bold; line-height: 29px; margin-top: 5px; }
-.caption { color: #9291A8; font-size: 11px; margin-top: 3px; }
-.control-card {
-  margin-top: 13px;
-  width: 100%;
-  padding: 11px 13px 10px 13px;
-  border-radius: 17px;
-  background-color: #14182A;
-  border-width: 1px;
-  border-color: #292D47;
-  flex-direction: column;
-}
-.card-head { flex-direction: row; align-items: center; justify-content: space-between; }
-.card-label { color: #8D8BA6; font-size: 8px; letter-spacing: 2px; font-weight: bold; }
-.live-label { color: #65DDB4; font-size: 8px; letter-spacing: 1px; }
-.providers { flex-direction: row; margin-top: 8px; }
-.provider {
-  height: 27px;
-  padding-left: 12px;
-  padding-right: 12px;
-  margin-right: 7px;
-  border-radius: 9px;
-  background-color: #20243A;
-  align-items: center;
-  justify-content: center;
-}
-.provider-active { background-color: #393064; border-width: 1px; border-color: #8B7BFA; }
-.provider-name { color: #D7D3F4; font-size: 9px; font-weight: bold; letter-spacing: 1px; }
-.model-row {
-  height: 35px;
-  margin-top: 8px;
-  padding-top: 5px;
-  border-top-width: 1px;
-  border-top-color: #2A2D43;
-  flex-direction: row;
-  align-items: center;
-}
-.model-info { flex-direction: column; }
-.model-caption { color: #77768F; font-size: 7px; letter-spacing: 1px; }
-.model-name { color: #F0EDFF; font-size: 11px; margin-top: 2px; }
-.chevron { color: #A99CFF; font-size: 21px; margin-left: auto; }
-.response-card {
-  margin-top: 10px;
-  width: 100%;
-  min-height: 85px;
-  padding: 10px 13px;
-  border-radius: 16px;
-  background-color: #101D25;
-  border-width: 1px;
-  border-color: #24434A;
-  flex-direction: column;
-}
-.response-head { flex-direction: row; justify-content: space-between; align-items: center; }
-.response-label { color: #70DCCB; font-size: 8px; letter-spacing: 1px; font-weight: bold; }
-.response-state { color: #8C9CA5; font-size: 8px; letter-spacing: 1px; }
-.response-body { margin-top: 7px; }
-.response-text { color: #E4F4F2; font-size: 11px; line-height: 15px; }
-.typing-row { flex-direction: row; align-items: center; margin-top: 5px; }
-.typing-dot { width: 4px; height: 4px; border-radius: 2px; background-color: #79E5D2; margin-right: 4px; }
-.typing-text { color: #80BFB6; font-size: 8px; margin-left: 4px; }
-.composer {
-  margin-top: 10px;
-  width: 100%;
-  height: 40px;
-  border-radius: 14px;
-  background-color: #1A1D31;
-  border-width: 1px;
-  border-color: #51477C;
-  flex-direction: row;
-  align-items: center;
-  padding-left: 12px;
-  padding-right: 5px;
-}
-.prompt { flex: 1; height: 34px; color: #FFFFFF; font-size: 11px; background-color: transparent; }
-.send-button {
-  width: 30px;
   height: 30px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand { flex-direction: row; align-items: center; }
+.brand-orbit {
+  width: 19px;
+  height: 19px;
   border-radius: 10px;
-  background-color: #7968EA;
+  border-width: 1px;
+  border-color: #8C79F5;
   align-items: center;
   justify-content: center;
 }
-.send-icon { color: #FFFFFF; font-size: 21px; font-weight: bold; }
-.bottomline { flex-direction: row; justify-content: space-between; margin-top: 7px; }
-.hint { color: #77768E; font-size: 8px; }
-.version { color: #77768E; font-size: 8px; letter-spacing: 1px; }
+.brand-core { width: 7px; height: 7px; border-radius: 4px; background-color: #B5A7FF; }
+.brand-name { color: #EAE7FF; font-size: 11px; font-weight: bold; letter-spacing: 2px; margin-left: 8px; }
+.connection { flex-direction: row; align-items: center; }
+.connection-dot { width: 5px; height: 5px; border-radius: 3px; background-color: #827B91; margin-right: 6px; }
+.is-online { background-color: #67E3C0; }
+.connection-label { color: #8C899F; font-size: 8px; letter-spacing: 1px; }
+.intro { margin-top: 16px; flex-direction: column; align-items: center; }
+.greeting { color: #A7A2BD; font-size: 13px; }
+.greeting-second { color: #F3F0FF; font-size: 22px; font-weight: bold; margin-top: 1px; }
+.identity {
+  width: 112px;
+  height: 112px;
+  margin-top: 7px;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+}
+.aura { position: absolute; border-radius: 100px; }
+.aura-large { width: 108px; height: 108px; border-width: 1px; border-color: #302956; }
+.aura-middle { width: 88px; height: 88px; border-width: 1px; border-color: #55458C; }
+.aura-small { width: 68px; height: 68px; background-color: #17142B; border-width: 1px; border-color: #7968C5; }
+.petal {
+  width: 24px;
+  height: 43px;
+  border-radius: 80% 80% 65% 65%;
+  background-color: #A99AFF;
+  position: absolute;
+  margin-top: -13px;
+  opacity: 0.95;
+}
+.identity-core {
+  width: 11px;
+  height: 11px;
+  border-radius: 6px;
+  background-color: #F2EDFF;
+  position: absolute;
+  margin-top: 24px;
+}
+.engine { width: 100%; margin-top: 6px; flex-direction: column; }
+.provider-switch { flex-direction: row; justify-content: center; align-items: center; }
+.provider-option { width: 112px; height: 25px; flex-direction: column; align-items: center; justify-content: flex-end; }
+.provider-active { color: #DCD4FF; font-size: 9px; font-weight: bold; letter-spacing: 1px; }
+.provider-muted { color: #77748B; font-size: 9px; letter-spacing: 1px; }
+.provider-line { width: 24px; height: 2px; margin-top: 5px; background-color: transparent; border-radius: 2px; }
+.active-line { background-color: #9B87FF; }
+.model-select { margin-top: 9px; flex-direction: column; align-items: center; }
+.model-label { color: #77748D; font-size: 7px; letter-spacing: 2px; }
+.model-value { color: #E7E2FF; font-size: 11px; margin-top: 3px; }
+.model-hint { color: #9287C4; font-size: 7px; letter-spacing: 1px; margin-top: 3px; }
+.conversation {
+  width: 100%;
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top-width: 1px;
+  border-top-color: #28243B;
+  flex-direction: column;
+}
+.answer-heading { flex-direction: row; align-items: center; }
+.answer-mark { width: 5px; height: 5px; border-radius: 3px; background-color: #9D8BFF; margin-right: 6px; }
+.answer-label { color: #BEB4F5; font-size: 8px; font-weight: bold; letter-spacing: 1px; }
+.answer-state { color: #77748D; font-size: 7px; letter-spacing: 1px; margin-left: auto; }
+.answer-text { color: #D8D6E4; font-size: 10px; line-height: 14px; margin-top: 6px; }
+.thinking { flex-direction: row; align-items: center; margin-top: 5px; }
+.thinking-dot { width: 4px; height: 4px; border-radius: 2px; background-color: #A18FFF; margin-right: 4px; }
+.composer {
+  width: 100%;
+  height: 39px;
+  margin-top: 9px;
+  padding-left: 3px;
+  padding-right: 3px;
+  border-bottom-width: 1px;
+  border-bottom-color: #65558F;
+  flex-direction: row;
+  align-items: center;
+}
+.prompt { flex: 1; height: 34px; color: #F4F1FF; font-size: 11px; background-color: transparent; }
+.send-button {
+  width: 29px;
+  height: 29px;
+  border-radius: 15px;
+  background-color: #7665C9;
+  align-items: center;
+  justify-content: center;
+}
+.send-symbol { color: #FFFFFF; font-size: 19px; font-weight: bold; }
+.footer { width: 100%; flex-direction: row; justify-content: space-between; margin-top: 7px; }
+.footer-status { color: #77748B; font-size: 7px; }
+.footer-version { color: #77748B; font-size: 7px; letter-spacing: 1px; }
 </style>
 
 <script>
@@ -213,21 +198,21 @@ export default {
     modelName: 'Нажми для загрузки',
     models: [],
     prompt: '',
-    answer: 'Здесь появится ответ. Подключи часы к Nemetron Bridge на телефоне.',
+    answer: 'Здесь появится ответ. Подключи Nemetron Bridge на телефоне.',
     busy: false,
     requestId: 0,
-    footer: 'СОЕДИНИТЕ С ANDROID BRIDGE'
+    footer: 'ОЖИДАНИЕ ANDROID BRIDGE'
   },
   onInit() {
     connect.onopen = () => {
       this.connected = true
-      this.footer = 'ANDROID BRIDGE ПОДКЛЮЧЁН'
+      this.footer = 'BRIDGE ПОДКЛЮЧЁН'
       this.sendPacket({ t: 'ping' })
       this.sendPacket({ t: 'models' })
     }
     connect.onclose = () => {
       this.connected = false
-      this.footer = 'СВЯЗЬ ПОТЕРЯНА • ОЖИДАНИЕ'
+      this.footer = 'СВЯЗЬ ПОТЕРЯНА'
     }
     connect.onerror = () => {
       this.connected = false
@@ -239,7 +224,7 @@ export default {
         if (typeof packet === 'string') packet = JSON.parse(packet)
         else if (packet && packet.data && typeof packet.data === 'string') packet = JSON.parse(packet.data)
       } catch (e) {
-        this.footer = 'НЕПОНЯТНЫЙ ОТВЕТ BRIDGE'
+        this.footer = 'ОШИБКА ДАННЫХ BRIDGE'
         return
       }
       this.handlePacket(packet || {})
@@ -261,11 +246,11 @@ export default {
         success: (result) => {
           this.connected = result.status === 1
           if (this.connected) {
-            this.footer = 'ANDROID BRIDGE ПОДКЛЮЧЁН'
+            this.footer = 'BRIDGE ПОДКЛЮЧЁН'
             this.sendPacket({ t: 'ping' })
             this.sendPacket({ t: 'models' })
           } else {
-            this.footer = 'ОТКРОЙ NEMETRON BRIDGE НА ТЕЛЕФОНЕ'
+            this.footer = 'ОТКРОЙ BRIDGE НА ТЕЛЕФОНЕ'
           }
         },
         fail: () => {
@@ -277,7 +262,7 @@ export default {
     handlePacket(packet) {
       if (packet.t === 'pong') {
         this.connected = true
-        this.footer = 'BRIDGE ONLINE • ГОТОВ К РАБОТЕ'
+        this.footer = 'BRIDGE ONLINE'
       } else if (packet.t === 'models') {
         this.models = packet.list || []
         this.selectFirstModel()
