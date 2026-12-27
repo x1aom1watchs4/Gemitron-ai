@@ -1,35 +1,130 @@
 <template>
-  <div class="page">
-    <text class="title">Nemetron AI</text>
-    <text class="status">Vela запускается</text>
-    <text class="note">Диагностическая версия</text>
+  <div class="screen">
+    <div class="top">
+      <div class="brand-mark">
+        <text class="mark-letter">N</text>
+      </div>
+      <text class="eyebrow">PERSONAL AI COMPANION</text>
+    </div>
+
+    <div class="hero">
+      <text class="hello">Привет.</text>
+      <text class="name">Я Nemetron</text>
+      <text class="description">Твой умный помощник</text>
+      <text class="description second">всегда рядом.</text>
+    </div>
+
+    <div class="status-card">
+      <div class="status-row">
+        <div class="status-dot"></div>
+        <text class="status-title">Система запущена</text>
+      </div>
+      <text class="status-note">Готов к знакомству</text>
+    </div>
+
+    <text class="footer">THINK CLEAR. GO FURTHER.</text>
   </div>
 </template>
 
 <style>
-.page {
+.screen {
   width: 466px;
   height: 466px;
+  padding: 38px;
+  border-radius: 233px;
   flex-direction: column;
-  justify-content: center;
   align-items: center;
-  background-color: #121218;
+  justify-content: center;
+  background-color: #090B18;
 }
-.title {
-  color: #ffffff;
-  font-size: 30px;
+.top {
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+}
+.brand-mark {
+  width: 58px;
+  height: 58px;
+  border-radius: 29px;
+  align-items: center;
+  justify-content: center;
+  background-color: #6C5CE7;
+}
+.mark-letter {
+  color: #FFFFFF;
+  font-size: 34px;
+  font-weight: bold;
   text-align: center;
 }
-.status {
-  margin-top: 20px;
-  color: #c9bfff;
-  font-size: 22px;
-  text-align: center;
-}
-.note {
+.eyebrow {
   margin-top: 12px;
-  color: #8f8ca8;
-  font-size: 16px;
+  color: #8586A8;
+  font-size: 10px;
+  font-weight: bold;
+  text-align: center;
+}
+.hero {
+  margin-top: 20px;
+  flex-direction: column;
+  align-items: center;
+}
+.hello {
+  color: #A99CFF;
+  font-size: 21px;
+  text-align: center;
+}
+.name {
+  margin-top: 3px;
+  color: #FFFFFF;
+  font-size: 34px;
+  font-weight: bold;
+  text-align: center;
+}
+.description {
+  margin-top: 9px;
+  color: #B8BAD0;
+  font-size: 17px;
+  text-align: center;
+}
+.second {
+  margin-top: 2px;
+}
+.status-card {
+  width: 286px;
+  margin-top: 24px;
+  padding: 14px;
+  border-radius: 18px;
+  flex-direction: column;
+  align-items: center;
+  background-color: #171A2D;
+}
+.status-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: #70D6A0;
+}
+.status-title {
+  margin-left: 8px;
+  color: #E8E8F4;
+  font-size: 15px;
+  font-weight: bold;
+}
+.status-note {
+  margin-top: 6px;
+  color: #9295B2;
+  font-size: 12px;
+  text-align: center;
+}
+.footer {
+  margin-top: 17px;
+  color: #666987;
+  font-size: 9px;
   text-align: center;
 }
 </style>
