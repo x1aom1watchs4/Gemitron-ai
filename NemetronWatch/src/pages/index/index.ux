@@ -31,8 +31,40 @@ function safeParse(value, fallback) {
 export default {
   private: { splash: true, online: false, busy: false, messages: [], models: [], index: 0, modelName: 'Нет модели' },
   onInit() {
+    // Render the first screen before touching watch services.
+    this.splash = true
+    this.online = false
+    this.modelName = 'Запуск...'
+    setTimeout(() => {
+      this.splash = false
+      setTimeout(() => { this.startServices() }, 350)
+    }, 700)
+  },
+  startServices() {
+    this.loadSavedData()
+    setTimeout(() => { this.connectBridge() }, 300)
+  },
+  loadSavedData() {
+    try {
+      storage.get({ key: 'chat', success: (v) => {
+        const saved = safeParse(v, [])
+        this.messages = Array.isArray(saved) ? saved.filter((x) => x && typeof x.text === 'string').slice(-6).map((x) => ({ role: x.role === 'user' ? 'user' : 'assistant', text: x.text.slice(0, 1200) })) : []
+      }, fail: () => { this.messages = [] } })
+    } catch (e) { this.messages = [] }
+    try {
+      storage.get({ key: 'model', success: (v) => {
+        const saved = safeParse(v, null)
+        if (saved && typeof saved.id === 'string' && typeof saved.n === 'string') {
+          this.model = saved
+          this.modelName = saved.n.slice(0, 32)
+        }
+      }, fail: () => {} })
+    } catch (e) {}
+  },
+  connectBridge() {
     try {
       this.conn = interconnect.instance()
+      if (!this.conn) throw new Error('Bridge unavailable')
       this.conn.onopen = () => { this.online = true; this.send({ t: 'models' }) }
       this.conn.onclose = this.conn.onerror = () => { this.online = false; this.busy = false }
       this.conn.onmessage = (e) => {
@@ -43,20 +75,6 @@ export default {
       this.online = false
       this.modelName = 'Нет связи с Bridge'
     }
-
-    storage.get({ key: 'chat', success: (v) => {
-      const saved = safeParse(v, [])
-      this.messages = Array.isArray(saved) ? saved.filter((x) => x && typeof x.text === 'string').slice(-10).map((x) => ({ role: x.role === 'user' ? 'user' : 'assistant', text: x.text.slice(0, 3500) })) : []
-    }, fail: () => { this.messages = [] } })
-    storage.get({ key: 'model', success: (v) => {
-      const saved = safeParse(v, null)
-      if (saved && typeof saved.id === 'string' && typeof saved.n === 'string') {
-        this.model = saved
-        this.modelName = saved.n.slice(0, 32)
-      }
-    }, fail: () => {} })
-
-    setTimeout(() => { this.splash = false; if (!this.models.length) this.send({ t: 'models' }) }, 1200)
   },
   send(data) {
     if (!this.conn || typeof this.conn.send !== 'function') {
@@ -114,9 +132,9 @@ export default {
     if (this.busy || !this.model || typeof text !== 'string' || !text) return
     this.busy = true
     this.reqId = Date.now()
-    const base = this.messages.slice(-8)
+    const base = this.messages.slice(-5)
     base.push({ role: 'user', text: text.slice(0, 500) })
-    const history = base.slice(-6).filter((x) => x && typeof x.text === 'string')
+    const history = base.slice(-4).filter((x) => x && typeof x.text === 'string')
     this.messages = base.slice(-9).concat({ role: 'assistant', text: '' }).slice(-10)
     this.send({ t: 'ask', id: this.reqId, provider: this.model.p, model: this.model.id, messages: history })
     this.save()
@@ -126,8 +144,8 @@ export default {
     const i = this.messages.length - 1
     if (this.messages[i].role !== 'assistant') return
     const current = this.messages[i].text || ''
-    if (current.length >= 3500) return
-    const next = (current + s).slice(0, 3500)
+    if (current.length >= 1200) return
+    const next = (current + s).slice(0, 1200)
     this.messages.splice(i, 1, { role: 'assistant', text: next })
   },
   finish() {
@@ -135,9 +153,9 @@ export default {
     this.save()
   },
   save() {
-    const safe = this.messages.slice(-10).map((x) => ({
+    const safe = this.messages.slice(-6).map((x) => ({
       role: x.role === 'user' ? 'user' : 'assistant',
-      text: String(x.text || '').slice(0, 3500)
+      text: String(x.text || '').slice(0, 1200)
     }))
     try { storage.set({ key: 'chat', value: JSON.stringify(safe) }) } catch (e) {}
   }
