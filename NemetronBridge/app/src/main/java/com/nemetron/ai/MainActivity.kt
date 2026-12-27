@@ -33,12 +33,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val scope = rememberCoroutineScope()
             val connectionText by bridgeStatus
-            var provider by remember { mutableStateOf("gemini") }
+            var provider by remember { mutableStateOf(store.getSetting("provider", "gemini")) }
             var geminiKey by remember { mutableStateOf("") }
             var routerKey by remember { mutableStateOf("") }
             var keyStatus by remember { mutableStateOf("Ключи ещё не проверены") }
             var modelItems by remember { mutableStateOf(listOf<ModelOption>()) }
-            var selectedModel by remember { mutableStateOf("") }
+            var selectedModel by remember { mutableStateOf(store.getSetting("model_gemini", "")) }
             var modelMenu by remember { mutableStateOf(false) }
             var prompt by remember { mutableStateOf("") }
             var answer by remember { mutableStateOf("") }
@@ -82,8 +82,8 @@ class MainActivity : ComponentActivity() {
                                 Text("Настройки ИИ", style = MaterialTheme.typography.titleLarge)
                                 Text("Провайдер")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(selected = provider == "gemini", onClick = { provider = "gemini"; selectedModel = "" }, label = { Text("Gemini") })
-                                    FilterChip(selected = provider == "openrouter", onClick = { provider = "openrouter"; selectedModel = "" }, label = { Text("OpenRouter") })
+                                    FilterChip(selected = provider == "gemini", onClick = { provider = "gemini"; selectedModel = store.getSetting("model_gemini", ""); store.putSetting("provider", "gemini") }, label = { Text("Gemini") })
+                                    FilterChip(selected = provider == "openrouter", onClick = { provider = "openrouter"; selectedModel = store.getSetting("model_openrouter", ""); store.putSetting("provider", "openrouter") }, label = { Text("OpenRouter") })
                                 }
                                 OutlinedTextField(
                                     value = geminiKey,
@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
                                         modelItems.forEach { item ->
                                             DropdownMenuItem(
                                                 text = { Text("${item.provider}: ${item.name}") },
-                                                onClick = { provider = item.provider; selectedModel = item.id; modelMenu = false }
+                                                onClick = { provider = item.provider; selectedModel = item.id; store.putSetting("provider", item.provider); store.putSetting(if (item.provider == "gemini") "model_gemini" else "model_openrouter", item.id); modelMenu = false }
                                             )
                                         }
                                     }
