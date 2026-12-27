@@ -6,19 +6,18 @@
 
 ## GitHub Actions Secrets
 
-Открой **Settings → Secrets and variables → Actions → New repository secret** и добавь три секрета:
+Открой **Settings → Secrets and variables → Actions → New repository secret** и добавь два секрета:
 
 | Secret | Значение |
 |---|---|
 | `NEMETRON_PRIVATE_PEM` | Полное содержимое `private.pem`, включая строки BEGIN/END |
 | `NEMETRON_CERTIFICATE_PEM` | Полное содержимое `certificate.pem`, включая строки BEGIN/END |
-| `NEMETRON_SIGNING_PASSWORD` | Новый длинный пароль для временного PKCS12-файла, который CI создаёт для Android signing |
 
-Пароль третьего секрета используется только для временного PKCS12-файла. Он не должен совпадать с паролем какого-либо другого хранилища.
+Пароль от тебя не требуется: GitHub Actions сам генерирует случайный временный пароль для PKCS12-файла Android, скрывает его в логах и использует только внутри текущего запуска CI.
 
 ## Что делает workflow
 
-Когда все три секрета заданы:
+Когда оба секрета заданы:
 
 1. Проверяет, что `private.pem` и `certificate.pem` соответствуют друг другу.
 2. Помещает пару PEM во временный каталог `NemetronWatch/sign/release/` для Vela release-сборки.
@@ -29,7 +28,7 @@
 
 Форматы упаковки APK и RPK различаются, но оба используют одну и ту же пару ключ/сертификат.
 
-Если все три секрета отсутствуют (например, в pull request из fork), workflow собирает debug APK и debug RPK. Если задана только часть секретов, сборка завершается ошибкой.
+Если оба секрета отсутствуют (например, в pull request из fork), workflow собирает debug APK и debug RPK. Если задан только один из двух секретов, сборка завершается ошибкой.
 
 ## Важные замечания
 
