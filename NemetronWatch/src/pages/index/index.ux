@@ -19,8 +19,18 @@
       </list>
       <text class="empty" style="color: {{c.onSurface}}" show="{{messages.length == 0}}">{{greet}}</text>
       <div class="icon left" style="background-color: {{c.secondaryContainer}}" onclick="reset"><image class="glyph" src="/common/new.png"></image></div>
-      <div class="icon middle" style="background-color: {{c.primaryContainer}}" onclick="quick"><image class="glyph" src="/common/idea.png"></image></div>
+      <div class="icon middle" style="background-color: {{c.primaryContainer}}" onclick="openKb"><image class="glyph" src="/common/keyboard.png"></image></div>
       <div class="icon right" style="background-color: {{c.secondaryContainer}}" onclick="more"><image class="glyph" src="/common/more.png"></image></div>
+      <div class="kb" if="{{kb}}" style="background-color: {{c.surface}}">
+        <text class="draft" style="color: {{c.onSurface}}">{{shown}}</text>
+        <div class="grid">
+          <text class="key" for="{{keys}}" onclick="tap($item)" style="background-color: {{c.secondaryContainer}}; color: {{c.onSurface}}; opacity: {{$item ? 1 : 0}}">{{$item}}</text>
+        </div>
+        <text class="ctl c1" style="background-color: {{c.secondaryContainer}}; color: {{c.onSurface}}" onclick="nextLang">{{nextName}}</text>
+        <text class="ctl c2" style="background-color: {{c.secondaryContainer}}; color: {{c.onSurface}}" onclick="space">пробел</text>
+        <text class="ctl c3" style="background-color: {{c.secondaryContainer}}; color: {{c.onSurface}}" onclick="erase">стер.</text>
+        <text class="ctl c4" style="background-color: {{c.primaryContainer}}; color: {{c.onPrimaryContainer}}" onclick="enter">OK</text>
+      </div>
     </div>
   </div>
 </template>
@@ -28,9 +38,11 @@
 import interconnect from '@system.interconnect'
 import storage from '@system.storage'
 import vibrator from '@system.vibrator'
+const SETS = [['абвг','деёж','зийк','лмно','прст','уфхц','чшщъ','ыьэю','я.,?'],['abc','def','ghi','jkl','mno','pqr','stu','vwx','yz.?'],['123','456','789','0+-=','!:()','/*%@','','','']]
+const NAMES = ['РУ','EN','123']
 const IDEAS = ['Предложи одну интересную идею на сегодня.', 'Расскажи удивительный факт.', 'Дай короткую разминку на две минуты.', 'Придумай загадку.']
 export default {
-  private: { splash: true, stage: 1, greet: '', turn: 0, online: false, busy: false, messages: [], models: [], index: 0, c: { surface: '#141218', onSurface: '#E6E0E9', primary: '#D0BCFF', primaryContainer: '#4F378B', onPrimaryContainer: '#EADDFF', secondaryContainer: '#4A4458' }, modelName: 'Нет модели' },
+  private: { kb: false, draft: '', shown: '', keys: SETS[0], lang: 0, group: false, nextName: 'EN', splash: true, stage: 1, greet: '', turn: 0, online: false, busy: false, messages: [], models: [], index: 0, c: { surface: '#141218', onSurface: '#E6E0E9', primary: '#D0BCFF', primaryContainer: '#4F378B', onPrimaryContainer: '#EADDFF', secondaryContainer: '#4A4458' }, modelName: 'Нет модели' },
   onInit() {
     const h = new Date().getHours()
     this.greet = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'
@@ -57,6 +69,7 @@ export default {
     } else if (m.t === 'say') this.ask(m.s)
     else if (m.id !== this.reqId) return
     else if (m.t === 'generating') this.busy = true
+    else if (m.t === 'generating') this.busy = true
     else if (m.t === 'delta') this.append(m.s)
     else if (m.t === 'err') { this.append('⚠ ' + m.s); this.finish() }
     else if (m.t === 'done') this.finish()
@@ -65,6 +78,23 @@ export default {
     if (!this.models.length) { this.modelName = 'Нет модели'; return }
     this.index = i; this.model = this.models[i]; this.modelName = this.model.n
     storage.set({ key: 'model', value: JSON.stringify(this.model) })
+  },
+  openKb() { this.kb = true; this.layout(); this.type(this.draft) },
+  layout() { this.group = false; this.keys = SETS[this.lang]; this.nextName = NAMES[(this.lang + 1) % 3] },
+  type(text) { this.draft = text.slice(0, 200); this.shown = this.draft ? this.draft.slice(-16) + '|' : 'Введите текст' },
+  tap(key) {
+    if (!key) return
+    if (this.group) { if (key !== 'назад') this.type(this.draft + key); this.layout() }
+    else { this.group = true; this.keys = ['', key[0], '', key[1] || '', 'назад', key[2] || '', '', key[3] || '', ''] }
+  },
+  nextLang() { this.lang = (this.lang + 1) % 3; this.layout() },
+  space() { this.type(this.draft + ' ') },
+  erase() { if (this.draft) this.type(this.draft.slice(0, -1)); else this.kb = false },
+  enter() {
+    const text = this.draft.trim()
+    if (!text) { this.kb = false; return }
+    if (this.busy || !this.model) { this.shown = this.busy ? 'Подождите ответа' : 'Нет модели'; return }
+    this.kb = false; this.draft = ''; this.ask(text)
   },
   nextModel() { if (this.models.length) this.pick((this.index + 1) % this.models.length); else this.send({ t: 'models' }) },
   quick() { this.ask(IDEAS[this.turn++ % IDEAS.length]) },
@@ -107,6 +137,15 @@ export default {
 .empty { position: absolute; top: 290px; left: 68px; width: 330px; color: #e9e6ff; font-size: 30px; text-align: center; }
 .icon { position: absolute; width: 72px; height: 72px; border-radius: 36px; align-items: center; justify-content: center; }
 .glyph { width: 72px; height: 72px; }
+.kb { position: absolute; top: 0; left: 0; width: 466px; height: 466px; }
+.draft { position: absolute; top: 46px; left: 103px; width: 260px; height: 44px; font-size: 28px; text-align: center; lines: 1; }
+.grid { position: absolute; top: 98px; left: 95px; width: 276px; height: 252px; flex-wrap: wrap; }
+.key { width: 84px; height: 84px; margin: 0 4px; border-radius: 42px; font-size: 26px; text-align: center; }
+.ctl { position: absolute; width: 60px; height: 60px; border-radius: 30px; font-size: 17px; text-align: center; }
+.c1 { left: 92px; top: 356px; }
+.c2 { left: 166px; top: 378px; }
+.c3 { left: 240px; top: 378px; }
+.c4 { left: 314px; top: 356px; }
 .left { left: 105px; top: 354px; }
 .middle { left: 197px; top: 376px; }
 .right { left: 289px; top: 354px; }
