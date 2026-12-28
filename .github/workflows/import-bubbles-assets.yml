@@ -1,0 +1,83 @@
+name: Import Bubbles design assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-bubbles-assets.yml"
+      - "nemetron-ai-bubbles.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract watch design assets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+
+          archive = Path("nemetron-ai-bubbles.zip")
+          if not archive.is_file():
+              raise SystemExit("nemetron-ai-bubbles.zip not found")
+
+          assets = Path("NemetronWatch/src/common/bubbles")
+          reference = Path("NemetronWatch/design-reference")
+          assets.mkdir(parents=True, exist_ok=True)
+          reference.mkdir(parents=True, exist_ok=True)
+
+          allowed_assets = {
+              "kb_en.png", "send.png", "back.png", "flower.png",
+              "kb_ex.png", "kb_ru.png", "ru.ttf", "logo.png",
+              "bg.png", "new.png", "user.png", "spark.png", "home.png",
+          }
+          reference_files = {
+              "NemetronWatch/src/pages/index/index.ux": "index.ux",
+              "NemetronWatch/src/manifest.json": "manifest.json",
+              "NemetronWatch/src/app.ux": "app.ux",
+              "NemetronWatch/package.json": "package.json",
+              "README.md": "README.md",
+          }
+
+          written = []
+          with ZipFile(archive) as zf:
+              names = set(zf.namelist())
+              for name in sorted(names):
+                  p = PurePosixPath(name)
+                  if p.is_absolute() or ".." in p.parts:
+                      continue
+                  if len(p.parts) == 4 and p.parts[:3] == ("NemetronWatch", "src", "common") and p.name in allowed_assets:
+                      target = assets / p.name
+                      target.write_bytes(zf.read(name))
+                      written.append(str(target))
+              for source, target_name in reference_files.items():
+                  if source in names:
+                      target = reference / target_name
+                      target.write_bytes(zf.read(source))
+                      written.append(str(target))
+          if not any(x.endswith(".png") for x in written):
+              raise SystemExit("No design PNG assets were extracted")
+          print("Extracted files:")
+          print("\\n".join(written))
+          PY
+
+      - name: Commit extracted files
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add NemetronWatch/src/common/bubbles NemetronWatch/design-reference
+          if git diff --cached --quiet; then
+            echo "No extracted files changed."
+          else
+            git commit -m "Import Bubbles watch design assets"
+            git push
+          fi
