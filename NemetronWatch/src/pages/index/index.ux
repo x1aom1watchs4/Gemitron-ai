@@ -22,7 +22,7 @@
           <image class="{{busy && !$item.text ? 'ava spin' : 'ava'}}" src="{{$item.role == 'user' ? '/common/bubbles/user.png' : '/common/bubbles/flower.png'}}"></image>
           <div class="col">
             <text class="name" if="{{$item.role == 'assistant'}}" style="color: {{c.primary}}">{{$item.model || modelName}}</text>
-            <text class="{{$item.role}}" style="color: {{$item.role == 'user' ? c.onPrimaryContainer : c.onSurface}}; background-color: {{$item.role == 'user' ? c.primaryContainer : c.surface}}">{{$item.text || '...'}}</text>
+            <text class="{{$item.role}}" style="color: {{$item.role == 'user' ? c.onPrimaryContainer : c.onSurface}}; background-color: {{$item.role == 'user' ? c.primaryContainer : c.surface}}">{{$item.text || ($item.role == 'assistant' ? 'Думаю…' : '')}}</text>
           </div>
         </list-item>
       </list>
@@ -162,6 +162,12 @@ export default {
       return
     } else if (m.t === 'generating') {
       this.busy = true
+      const i = this.messages.length - 1
+      if (i >= 0 && this.messages[i].role === 'assistant') {
+        const updated = this.messages.slice()
+        updated[i] = { role: 'assistant', model: this.messages[i].model || this.modelName, text: 'Думаю…' }
+        this.messages = updated
+      }
     } else if (m.t === 'delta') {
       this.append(m.s)
     } else if (m.t === 'err') {
@@ -286,11 +292,13 @@ export default {
     const i = this.messages.length - 1
     const last = this.messages[i]
     if (!last || last.role !== 'assistant') return
-    this.messages.splice(i, 1, {
+    const next = this.messages.slice()
+    next[i] = {
       role: 'assistant',
       model: last.model || this.modelName,
-      text: last.text + s
-    })
+      text: (last.text === 'Думаю…' ? '' : last.text) + s
+    }
+    this.messages = next
     const list = this.$element('chat')
     if (list) list.scrollTo({ index: i })
   },
