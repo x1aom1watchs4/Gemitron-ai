@@ -12,12 +12,9 @@ import com.xiaomi.xms.wearable.message.OnMessageReceivedListener
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 
-class WatchLink(
-    context: Context,
-    private val ai: AiClient,
-    private val status: (String) -> Unit
-) {
+class WatchLink(context: Context, private val ai: AiClient, private val status: (String) -> Unit) {
     private val appContext = context.applicationContext
     private val nodes = Wearable.getNodeApi(appContext)
     private val auth = Wearable.getAuthApi(appContext)
@@ -30,11 +27,8 @@ class WatchLink(
     private var answerJob: Job? = null
 
     private val retry = object : Runnable {
-        override fun run() {
-            if (reconnectEnabled && nodeId == null && !connecting) findWatch()
-        }
+        override fun run() { if (reconnectEnabled && nodeId == null && !connecting) findWatch() }
     }
-
     private val listener = OnMessageReceivedListener { _, bytes ->
         runCatching { JSONObject(String(bytes, Charsets.UTF_8)) }
             .onSuccess(::handle)
@@ -46,7 +40,6 @@ class WatchLink(
         handler.removeCallbacks(retry)
         findWatch()
     }
-
     fun disconnect() {
         reconnectEnabled = false
         handler.removeCallbacks(retry)
@@ -54,10 +47,7 @@ class WatchLink(
         nodeId = null
         status("Отключено")
     }
-
-    private fun scheduleRetry() {
-        if (reconnectEnabled) handler.postDelayed(retry, 5000)
-    }
+    private fun scheduleRetry() { if (reconnectEnabled) handler.postDelayed(retry, 5000) }
 
     private fun findWatch() {
         if (connecting || nodeId != null) return
@@ -70,25 +60,22 @@ class WatchLink(
                 scheduleRetry()
                 return@addOnSuccessListener
             }
-            auth.requestPermission(id, Permission.DEVICE_MANAGER)
-                .addOnSuccessListener {
-                    messages.addListener(id, listener)
-                        .addOnSuccessListener {
-                            nodeId = id
-                            connecting = false
-                            status("Часы подключены")
-                        }
-                        .addOnFailureListener {
-                            connecting = false
-                            status("Ошибка канала Xiaomi: ${it.message ?: "нет доступа"}")
-                            scheduleRetry()
-                        }
-                }
-                .addOnFailureListener {
+            auth.requestPermission(id, Permission.DEVICE_MANAGER).addOnSuccessListener {
+                messages.addListener(id, listener).addOnSuccessListener {
+                    nodeId = id
                     connecting = false
-                    status("Разрешение Xiaomi не получено: ${it.message ?: "отказ"}")
+                    status("Часы подключены — интернет идёт через телефон")
+                    sendTheme()
+                }.addOnFailureListener {
+                    connecting = false
+                    status("Ошибка канала Xiaomi: ${it.message ?: "нет доступа"}")
                     scheduleRetry()
                 }
+            }.addOnFailureListener {
+                connecting = false
+                status("Разрешение Xiaomi не получено: ${it.message ?: "отказ"}")
+                scheduleRetry()
+            }
         }.addOnFailureListener {
             connecting = false
             status("Mi Fitness / Xiaomi SDK: ${it.message ?: "часы недоступны"}")
@@ -98,10 +85,7 @@ class WatchLink(
 
     fun send(message: JSONObject) {
         val id = nodeId
-        if (id == null) {
-            status("Сначала подключите часы через Mi Fitness")
-            return
-        }
+        if (id == null) { status("Сначала подключите часы через Mi Fitness"); return }
         messages.sendMessage(id, message.toString().toByteArray(Charsets.UTF_8))
             .addOnFailureListener { status("Не удалось отправить сообщение: ${it.message ?: "ошибка канала"}") }
     }
@@ -111,10 +95,8 @@ class WatchLink(
         val scheme = dynamicDarkColorScheme(appContext)
         fun hex(color: Color) = "#%06X".format(color.toArgb() and 0xFFFFFF)
         val palette = JSONObject()
-            .put("surface", hex(scheme.surface))
-            .put("onSurface", hex(scheme.onSurface))
-            .put("primary", hex(scheme.primary))
-            .put("primaryContainer", hex(scheme.primaryContainer))
+            .put("surface", hex(scheme.surface)).put("onSurface", hex(scheme.onSurface))
+            .put("primary", hex(scheme.primary)).put("primaryContainer", hex(scheme.primaryContainer))
             .put("onPrimaryContainer", hex(scheme.onPrimaryContainer))
             .put("secondaryContainer", hex(scheme.secondaryContainer))
         send(JSONObject().put("t", "theme").put("c", palette))
@@ -125,15 +107,13 @@ class WatchLink(
             "ping" -> send(JSONObject().put("t", "pong").put("s", "Nemetron Bridge online"))
             "models" -> {
                 sendTheme()
-                scope.launch {
-                val models = JSONArray()
-                listOf("gemini", "openrouter").forEach { provider ->
-                    runCatching { ai.models(provider).take(30) }
-                        .getOrDefault(emptyList())
-                        .forEach { models.put(it) }
-                }
-                send(JSONObject().put("t", "models").put("list", models))
-                }
+                send(JSONObject().put("t", "models").put("list", JSONArray().put(
+                    JSONObject().put("p", "gemini").put("id", ai.defaultModel).put("n", "Gemini 3.6 Flash")
+                )))
+            }
+            "say" -> message.optString("s").takeIf { it.isNotBlank() }?.let { question ->
+                handle(JSONObject().put("t", "ask").put("id", System.currentTimeMillis())
+                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("text", question))))
             }
             "ask" -> {
                 answerJob?.cancel()
@@ -142,18 +122,17 @@ class WatchLink(
                     fun reply(type: String, text: String = "") {
                         send(JSONObject().put("t", type).put("id", requestId).put("s", text))
                     }
-                    val buffer = StringBuilder()
-                    var lastSentAt = 0L
+                    val history = message.optJSONArray("messages") ?: JSONArray()
                     try {
-                        val provider = message.getString("provider")
-                        val model = message.getString("model")
-                        val history = message.getJSONArray("messages")
+                        if (history.length() == 0) throw IOException("Пустой запрос")
                         reply("generating")
-                        ai.stream(provider, model, history) { chunk ->
+                        val buffer = StringBuilder()
+                        var lastSentAt = 0L
+                        ai.stream(history) { chunk ->
                             ensureActive()
                             buffer.append(chunk)
                             val now = System.currentTimeMillis()
-                            if (now - lastSentAt >= 350 && buffer.isNotEmpty()) {
+                            if (now - lastSentAt >= 250 && buffer.isNotEmpty()) {
                                 reply("delta", buffer.toString())
                                 buffer.clear()
                                 lastSentAt = now
@@ -164,7 +143,7 @@ class WatchLink(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        reply("err", error.message ?: "Не удалось получить ответ")
+                        reply("err", error.message ?: "Не удалось получить ответ Gemini")
                     }
                 }
             }
