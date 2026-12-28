@@ -106,9 +106,12 @@ export default {
     this.conn.onmessage = (e) => {
       const payload = e && e.data !== undefined ? e.data : e
       const parsed = typeof payload === 'string' ? JSON.parse(payload) : payload
-      const data = parsed && parsed.data !== undefined
+      let data = parsed && parsed.data !== undefined
         ? (typeof parsed.data === 'string' ? JSON.parse(parsed.data) : parsed.data)
         : parsed
+      if (data && data.data !== undefined) {
+        data = typeof data.data === 'string' ? JSON.parse(data.data) : data.data
+      }
       this.receive(data)
     }
 
@@ -151,6 +154,8 @@ export default {
       this.models = m.list || []
       const i = this.models.findIndex((x) => this.model && x.id === this.model.id)
       this.pick(i < 0 ? 0 : i)
+    } else if (m.t === 'ping') {
+      this.send({ t: 'pong', id: m.id, s: 'Nemetron Watch online' })
     } else if (m.t === 'say') {
       this.ask(m.s)
     } else if (m.id !== this.reqId) {
