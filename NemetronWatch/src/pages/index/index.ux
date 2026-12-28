@@ -220,7 +220,7 @@ export default {
     setTimeout(() => {
       this.press = ''
       action.call(this)
-    }, 110)
+    }, 210)
   },
 
   quickPress() { this.feedback('mic', this.quick) },
