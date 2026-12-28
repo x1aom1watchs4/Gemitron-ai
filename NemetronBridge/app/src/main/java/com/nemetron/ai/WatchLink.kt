@@ -147,7 +147,6 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
                 sendTheme()
                 val list = JSONArray()
                     .put(JSONObject().put("p", "gemini").put("id", ai.defaultModel).put("n", "Gemini 3.6 Flash"))
-                                        .put(JSONObject().put("p", "mimo").put("id", "mimo-v2.6-flash").put("n", "MiMo V2.6 Flash"))
                     .put(JSONObject().put("p", "groq").put("id", "openai/gpt-oss-20b").put("n", "Groq GPT OSS 20B"))
                 send(JSONObject().put("t", "models").put("list", list))
             }
@@ -169,7 +168,7 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
                         reply("generating")
                         val provider = message.optString("provider", "gemini")
                         val model = message.optString("model", ai.defaultModel)
-                        status(when (provider) { "mimo" -> "Запрашиваю Xiaomi MiMo…"; "groq" -> "Запрашиваю Groq…"; else -> "Запрашиваю Gemini…" })
+                        status(if (provider == "groq") "Запрашиваю Groq…" else "Запрашиваю Gemini…")
                         val answer = ai.generate(history, provider, model)
                         status("ИИ ответила. Передаю текст на часы…")
                         // Send short ordered-looking chunks for the watch typewriter UI.
