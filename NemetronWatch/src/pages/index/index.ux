@@ -32,7 +32,7 @@
 
     <div class="full" if="{{screen == 'kb'}}">
       <image class="full" src="/common/bubbles/kb_{{layer}}.png"></image>
-      <text class="draft" style="color: {{c.onSurface}}">{{shown}}</text>
+      <text class="draft" style="color: {{c.onSurface}}">{{draft || 'Введите вопрос'}}</text>
       <image class="send" src="/common/bubbles/send.png" if="{{draft}}" onclick="enter"></image>
       <div class="key" for="{{keys}}" style="left: {{$item.x}}px; top: {{$item.y}}px" onclick="tap($item.c)"></div>
       <div class="zone shift" onclick="shift"></div>
@@ -247,15 +247,15 @@ export default {
   enter() {
     const text = this.draft.trim()
     if (!text) return
-    if (this.busy || !this.model) {
-      this.shown = this.busy ? 'Подождите ответа' : 'Нет модели или связи'
+    if (this.busy) {
+      this.shown = 'Подождите ответа'
       return
     }
     if (this.ask(text)) this.type('')
   },
 
   ask(text) {
-    if (this.busy || !this.model || !text) return false
+    if (this.busy || !text) return false
     vibrator.vibrate({ mode: 'short' })
     this.busy = true
     this.reqId = Date.now()
@@ -317,7 +317,7 @@ text { font-family: ru; }
 .root { width: 466px; height: 466px; }
 .full { position: absolute; left: 0px; top: 0px; width: 466px; height: 466px; }
 .zone { position: absolute; border-radius: 30px; }
-.key { position: absolute; width: 42px; height: 68px; border-radius: 21px; }
+.key { position: absolute; width: 48px; height: 76px; border-radius: 24px; }
 .splash { position: absolute; left: 136px; top: 139px; width: 194px; height: 188px; animation-name: turn; animation-duration: 1600ms; }
 .flower { position: absolute; left: 141px; top: 93px; width: 194px; height: 188px; transform: rotate(0deg); transform-origin: 97px 94px; animation-name: turn; animation-duration: 3200ms; animation-iteration-count: infinite; animation-timing-function: linear; }
 .model { position: absolute; left: 168px; top: 46px; width: 148px; height: 32px; font-size: 19px; text-align: center; lines: 1; text-overflow: ellipsis; }
@@ -342,7 +342,7 @@ text { font-family: ru; }
 .btn { position: absolute; top: 390px; width: 54px; height: 54px; }
 .b1 { left: 172px; }
 .b2 { left: 240px; }
-.draft { position: absolute; left: 73px; top: 80px; width: 320px; height: 34px; font-size: 25px; text-align: center; lines: 1; }
+.draft { position: absolute; left: 48px; top: 72px; width: 370px; height: 52px; font-size: 27px; text-align: center; lines: 1; }
 .send { position: absolute; left: 207px; top: 22px; width: 52px; height: 52px; }
 .shift { left: 80px; top: 340px; width: 66px; height: 68px; }
 .space { left: 150px; top: 340px; width: 170px; height: 68px; }
