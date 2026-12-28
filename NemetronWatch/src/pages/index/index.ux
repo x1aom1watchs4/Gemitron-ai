@@ -8,9 +8,11 @@
       <image class="full" src="/common/bubbles/home.png"></image>
       <image class="flower" src="/common/bubbles/flower.png"></image>
       <text class="model" style="color: {{c.primary}}">{{modelName}}</text>
-      <div class="zone chipz" onclick="nextModel"></div>
-      <div class="zone micz" onclick="quick"></div>
-      <div class="zone askz" onclick="openKb"></div>
+      
+      <div class="zone micz" onclick="quickPress"></div>
+      <div class="feedback mic-feedback" if="{{press == 'mic'}}"></div>
+      <div class="zone askz" onclick="askPress"></div>
+      <div class="feedback ask-feedback" if="{{press == 'ask'}}"></div>
     </div>
 
     <div class="full" if="{{screen == 'chat'}}">
@@ -24,8 +26,8 @@
           </div>
         </list-item>
       </list>
-      <image class="btn b1" src="/common/bubbles/back.png" onclick="goHome"></image>
-      <image class="btn b2" src="/common/bubbles/new.png" onclick="reset"></image>
+      <image class="btn b1" src="/common/bubbles/back.png" onclick="backPress"></image>
+      <image class="btn b2" src="/common/bubbles/new.png" onclick="newPress"></image>
     </div>
 
     <div class="full" if="{{screen == 'kb'}}">
@@ -69,11 +71,12 @@ export default {
   private: {
     screen: 'splash',
     busy: false,
+    press: '',
     online: false,
     messages: [],
     models: [],
     index: 0,
-    modelName: 'Подключение…',
+    modelName: 'Gemini 3.6 Flash',
     layer: 'ru',
     keys: keysOf('ru'),
     draft: '',
@@ -162,15 +165,12 @@ export default {
       return
     }
     this.index = i
-    this.model = this.models[i]
-    this.modelName = this.model.n
+    this.model = this.models.find((x) => x.id === 'gemini-3.6-flash') || this.models[0]
+    this.modelName = 'Gemini 3.6 Flash'
     storage.set({ key: 'model', value: JSON.stringify(this.model) })
   },
 
-  nextModel() {
-    if (this.models.length) this.pick((this.index + 1) % this.models.length)
-    else this.send({ t: 'models' })
-  },
+  nextModel() { this.send({ t: 'models' }) },
 
   openKb() {
     this.screen = 'kb'
@@ -184,6 +184,20 @@ export default {
   quick() {
     this.ask(IDEAS[this.turn++ % IDEAS.length])
   },
+
+  feedback(name, action) {
+    this.press = name
+    vibrator.vibrate({ mode: 'short' })
+    setTimeout(() => {
+      this.press = ''
+      action.call(this)
+    }, 110)
+  },
+
+  quickPress() { this.feedback('mic', this.quick) },
+  askPress() { this.feedback('ask', this.openKb) },
+  backPress() { this.feedback('back', this.goHome) },
+  newPress() { this.feedback('new', this.reset) },
 
   reset() {
     this.messages = []
@@ -240,8 +254,8 @@ export default {
     this.send({
       t: 'ask',
       id: this.reqId,
-      provider: this.model.p,
-      model: this.model.id,
+      provider: 'gemini',
+      model: 'gemini-3.6-flash',
       messages: history
     })
     return true
@@ -280,11 +294,15 @@ text { font-family: ru; }
 .zone { position: absolute; border-radius: 30px; }
 .key { position: absolute; width: 42px; height: 68px; border-radius: 21px; }
 .splash { position: absolute; left: 136px; top: 139px; width: 194px; height: 188px; animation-name: turn; animation-duration: 1600ms; }
-.flower { position: absolute; left: 141px; top: 93px; width: 194px; height: 188px; animation-name: turn; animation-duration: 24000ms; animation-iteration-count: infinite; animation-timing-function: linear; }
+.flower { position: absolute; left: 141px; top: 93px; width: 194px; height: 188px; animation-name: turn; transform-origin: 50% 50%; animation-duration: 16000ms; animation-iteration-count: infinite; animation-timing-function: linear; }
 .model { position: absolute; left: 168px; top: 46px; width: 148px; height: 32px; font-size: 19px; text-align: center; lines: 1; text-overflow: ellipsis; }
 .chipz { left: 126px; top: 36px; width: 224px; height: 52px; }
 .micz { left: 78px; top: 328px; width: 106px; height: 108px; }
 .askz { left: 184px; top: 328px; width: 205px; height: 108px; }
+.feedback { position: absolute; border-radius: 48px; background-color: rgba(255,255,255,0.22); border: 2px solid rgba(255,255,255,0.52); animation-name: tapBloom; animation-duration: 180ms; animation-timing-function: ease-out; }
+.mic-feedback { left: 78px; top: 328px; width: 106px; height: 108px; }
+.ask-feedback { left: 184px; top: 328px; width: 205px; height: 108px; }
+@keyframes tapBloom { from { opacity: 0.8; transform: scale(0.94); } to { opacity: 0; transform: scale(1.04); } }
 .spark { position: absolute; left: 372px; top: 96px; width: 30px; height: 30px; }
 .chat { position: absolute; left: 60px; top: 70px; width: 350px; height: 310px; }
 .row { align-items: flex-start; padding: 8px 0px; }
