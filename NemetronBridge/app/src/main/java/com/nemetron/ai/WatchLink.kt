@@ -25,14 +25,33 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
     private var reconnectEnabled = false
     private var connecting = false
     private var answerJob: Job? = null
+    private var pendingPingId: Long? = null
+    private val pingTimeout = Runnable {
+        if (pendingPingId != null) {
+            pendingPingId = null
+            status("Часы подключены, но не ответили на проверочный ping. Канал сообщений не подтверждён.")
+        }
+    }
 
     private val retry = object : Runnable {
         override fun run() { if (reconnectEnabled && nodeId == null && !connecting) findWatch() }
     }
-    private val listener = OnMessageReceivedListener { _, bytes ->
-        runCatching { JSONObject(String(bytes, Charsets.UTF_8)) }
-            .onSuccess(::handle)
-            .onFailure { status("Получено некорректное сообщение от часов") }
+    private val listener = OnMessageReceivedListener { fromNode, bytes ->
+        runCatching {
+            var message = JSONObject(String(bytes, Charsets.UTF_8))
+            // Some SDK builds wrap the interconnect payload in a "data" field.
+            repeat(2) {
+                val nested = message.opt("data")
+                if (nested is JSONObject) message = nested
+                else if (nested is String && nested.trim().startsWith("{")) message = JSONObject(nested)
+            }
+            message
+        }.onSuccess { message ->
+            status("Получено сообщение от часов: ${message.optString("t", "unknown")}")
+            handle(message)
+        }.onFailure {
+            status("Ошибка чтения сообщения от часов: ${it.message ?: "неизвестный формат"}")
+        }
     }
 
     fun connect() {
@@ -87,7 +106,18 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
         val id = nodeId
         if (id == null) { status("Сначала подключите часы через Mi Fitness"); return }
         messages.sendMessage(id, message.toString().toByteArray(Charsets.UTF_8))
-            .addOnFailureListener { status("Не удалось отправить сообщение: ${it.message ?: "ошибка канала"}") }
+            .addOnFailureListener { status("Не удалось отправить ${message.optString("t")}: ${it.message ?: "ошибка канала"}") }
+    }
+
+    fun ping() {
+        val id = nodeId
+        if (id == null) { status("Сначала подключите часы через Mi Fitness"); return }
+        val pingId = System.currentTimeMillis()
+        pendingPingId = pingId
+        handler.removeCallbacks(pingTimeout)
+        status("Проверяю двустороннюю связь с часами…")
+        send(JSONObject().put("t", "ping").put("id", pingId))
+        handler.postDelayed(pingTimeout, 5000)
     }
 
     private fun sendTheme() {
@@ -104,7 +134,15 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
 
     private fun handle(message: JSONObject) {
         when (message.optString("t")) {
-            "ping" -> send(JSONObject().put("t", "pong").put("s", "Nemetron Bridge online"))
+            "ping" -> send(JSONObject().put("t", "pong").put("id", message.optLong("id")).put("s", "Nemetron Bridge online"))
+            "pong" -> {
+                val id = message.optLong("id", -1L)
+                if (pendingPingId == null || id == pendingPingId) {
+                    pendingPingId = null
+                    handler.removeCallbacks(pingTimeout)
+                    status("Двусторонняя связь с часами работает")
+                }
+            }
             "models" -> {
                 sendTheme()
                 send(JSONObject().put("t", "models").put("list", JSONArray().put(
@@ -116,6 +154,7 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
                     .put("messages", JSONArray().put(JSONObject().put("role", "user").put("text", question))))
             }
             "ask" -> {
+                status("Часы прислали вопрос. Отправляю запрос в Gemini…")
                 answerJob?.cancel()
                 answerJob = scope.launch {
                     val requestId = message.optLong("id", System.currentTimeMillis())
@@ -140,10 +179,13 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
                         }
                         if (buffer.isNotEmpty()) reply("delta", buffer.toString())
                         reply("done")
+                        status("Ответ Gemini отправлен на часы")
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        reply("err", error.message ?: "Не удалось получить ответ Gemini")
+                        val reason = error.message ?: "Не удалось получить ответ Gemini"
+                        reply("err", reason)
+                        status("Ошибка обработки запроса с часов: $reason")
                     }
                 }
             }
