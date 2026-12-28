@@ -74,7 +74,7 @@ class BridgeService : Service() {
         }
 
         fun ping() {
-            instance?.watch?.send(JSONObject().put("t", "ping"))
+            instance?.watch?.ping()
                 ?: run { status.value = "Сначала запустите фоновый мост" }
         }
     }
