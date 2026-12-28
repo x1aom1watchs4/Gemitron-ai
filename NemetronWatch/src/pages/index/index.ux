@@ -6,6 +6,7 @@
     </div>
     <text class="hello" style="color: {{c.onSurface}}" if="{{splash}}">Привет, чем на этот раз займёмся?</text>
     <div class="screen" else>
+      <div class="ring"></div>
       <div class="top" onclick="nextModel">
         <div class="{{online ? 'dot on' : 'dot'}}"></div>
         <image class="mini" src="/common/logo.png" show="{{busy}}"></image>
@@ -132,9 +133,10 @@ export default {
 .model { max-width: 240px; lines: 1; text-overflow: ellipsis; color: #9d99b3; font-size: 22px; }
 .chat { position: absolute; top: 86px; left: 68px; width: 330px; height: 256px; }
 .item { flex-direction: column; align-items: center; padding: 10px 0; }
-.user { max-width: 300px; padding: 10px 22px; border-radius: 28px; background-color: #262434; color: #c9bfff; font-size: 24px; text-align: center; }
+.user { max-width: 300px; padding: 10px 22px; border-radius: 36px; background-color: #262434; color: #c9bfff; font-size: 24px; text-align: center; }
 .assistant { width: 330px; color: #f4f2ff; font-size: 27px; line-height: 38px; text-align: center; }
 .empty { position: absolute; top: 290px; left: 68px; width: 330px; color: #e9e6ff; font-size: 30px; text-align: center; }
+.ring { position: absolute; left: 12px; top: 12px; width: 442px; height: 442px; border: 1px solid #7765A8; border-radius: 221px; opacity: 0.38; }
 .icon { position: absolute; width: 72px; height: 72px; border-radius: 36px; align-items: center; justify-content: center; }
 .glyph { width: 72px; height: 72px; }
 .kb { position: absolute; top: 0; left: 0; width: 466px; height: 466px; }
