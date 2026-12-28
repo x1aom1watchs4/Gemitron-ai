@@ -7,7 +7,7 @@
     <div class="full" if="{{screen == 'home'}}">
       <image class="full" src="/common/bubbles/home.png"></image>
       <image class="flower" src="/common/bubbles/flower.png"></image>
-      <text class="model" style="color: {{c.primary}}">{{modelName}}</text>
+      <text class="model" style="color: {{c.primary}}" onclick="cycleModel">{{modelName}}</text>
       
       <div class="zone micz" onclick="quickPress"></div>
       <div class="feedback mic-feedback" if="{{press == 'mic'}}"></div>
@@ -33,7 +33,7 @@
     <div class="full" if="{{screen == 'kb'}}">
       <image class="full" src="/common/bubbles/kb_{{layer}}.png"></image>
       <text class="draft" style="color: {{c.onSurface}}">{{draft || 'Введите вопрос'}}</text>
-      <image class="send" src="/common/bubbles/send.png" if="{{draft}}" onclick="enter"></image>
+      <image class="send {{press == 'send' ? 'pressed' : ''}}" src="/common/bubbles/send.png" if="{{draft}}" onclick="sendPress"></image>
       <div class="key" for="{{keys}}" style="left: {{$item.x}}px; top: {{$item.y}}px" onclick="tap($item.c)"></div>
       <div class="zone shift" onclick="shift"></div>
       <div class="zone space" onclick="space"></div>
@@ -152,7 +152,7 @@ export default {
       storage.set({ key: 'theme', value: JSON.stringify(m.c) })
     } else if (m.t === 'models') {
       this.models = m.list || []
-      const i = this.models.findIndex((x) => this.model && x.id === this.model.id)
+      const i = this.models.findIndex((x) => this.model && x.id === this.model.id && x.p === this.model.p)
       this.pick(i < 0 ? 0 : i)
     } else if (m.t === 'ping') {
       this.send({ t: 'pong', id: m.id, s: 'Nemetron Watch online' })
@@ -184,12 +184,22 @@ export default {
       return
     }
     this.index = i
-    this.model = this.models.find((x) => x.id === 'gemini-3.6-flash') || this.models[0]
-    this.modelName = 'Gemini 3.6 Flash'
+    this.model = this.models[i] || this.models[0]
+    this.modelName = this.model.n
     storage.set({ key: 'model', value: JSON.stringify(this.model) })
   },
 
   nextModel() { this.send({ t: 'models' }) },
+
+  cycleModel() {
+    if (!this.models.length) return
+    this.feedback('model', function () {
+      const current = this.models.findIndex((x) => this.model && x.id === this.model.id && x.p === this.model.p)
+      this.pick((current + 1) % this.models.length)
+    })
+  },
+
+  sendPress() { this.feedback('send', this.enter) },
 
   openKb() {
     this.screen = 'kb'
@@ -281,8 +291,8 @@ export default {
     this.send({
       t: 'ask',
       id: this.reqId,
-      provider: 'gemini',
-      model: 'gemini-3.6-flash',
+      provider: this.model ? this.model.p : 'gemini',
+      model: this.model ? this.model.id : 'gemini-3.6-flash',
       messages: history
     })
     return true
@@ -333,11 +343,11 @@ text { font-family: ru; }
 .micz { left: 78px; top: 328px; width: 106px; height: 108px; }
 .askz { left: 184px; top: 328px; width: 205px; height: 108px; }
 .pressed { animation-name: buttonPress; animation-duration: 180ms; animation-timing-function: ease-out; }
-@keyframes buttonPress { 0% { transform: scale(1); } 45% { transform: scale(0.88); } 100% { transform: scale(1); } }
+@keyframes buttonPress { 0% { transform: scale(1); } 45% { transform: scale(0.95); } 100% { transform: scale(1); } }
 .feedback { position: absolute; border-radius: 48px; background-color: rgba(255,255,255,0.22); border: 2px solid rgba(255,255,255,0.52); animation-name: tapBloom; animation-duration: 180ms; animation-timing-function: ease-out; }
 .mic-feedback { left: 78px; top: 328px; width: 106px; height: 108px; }
 .ask-feedback { left: 184px; top: 328px; width: 205px; height: 108px; }
-@keyframes tapBloom { from { opacity: 0.8; transform: scale(0.94); } to { opacity: 0; transform: scale(1.04); } }
+@keyframes tapBloom { from { opacity: 0.42; transform: scale(0.97); } to { opacity: 0; transform: scale(1.025); } }
 .spark { position: absolute; left: 372px; top: 96px; width: 30px; height: 30px; }
 .chat { position: absolute; left: 60px; top: 70px; width: 350px; height: 310px; }
 .row { align-items: flex-start; padding: 8px 0px; }
