@@ -1,10 +1,9 @@
 <template>
   <div class="root" style="background-color: {{c.surface}}">
-    <div class="art" if="{{splash}}">
-      <image class="petal" src="/common/logo.png" if="{{stage == 1}}"></image>
-      <image class="bloom" src="/common/logo.png" else></image>
+    <div class="splash" if="{{splash}}">
+      <image class="bloom" src="/common/logo.png"></image>
+      <text class="hello" style="color: {{c.onSurface}}">Привет, чем займёмся?</text>
     </div>
-    <text class="hello" style="color: {{c.onSurface}}" if="{{splash}}">Привет, чем на этот раз займёмся?</text>
     <div class="screen" else>
       <div class="ring"></div>
       <div class="top" onclick="nextModel">
@@ -15,12 +14,15 @@
       <image class="orb" src="/common/logo.png" show="{{messages.length == 0}}"></image>
       <list class="chat" id="chat">
         <list-item type="m" class="item" for="{{messages}}">
-          <text class="{{$item.role}}" style="color: {{$item.role == 'user' ? c.onPrimaryContainer : c.onSurface}}; background-color: {{$item.role == 'user' ? c.primaryContainer : c.surface}}">{{$item.text || '•  •  •'}}</text>
+          <image class="avatar" src="{{$item.role == 'user' ? '/common/idea.png' : '/common/logo.png'}}"></image>
+          <div class="bubble">
+            <text class="{{$item.role}}" style="color: {{$item.role == 'user' ? c.onPrimaryContainer : c.onSurface}}; background-color: {{$item.role == 'user' ? c.primaryContainer : c.surface}}">{{$item.text || '•  •  •'}}</text>
+          </div>
         </list-item>
       </list>
       <text class="empty" onclick="quick" style="color: {{c.onSurface}}" show="{{messages.length == 0}}">{{greet}}</text>
       <div class="icon left" style="background-color: {{c.secondaryContainer}}" onclick="reset"><image class="glyph" src="/common/new.png"></image></div>
-      <div class="icon middle" style="background-color: {{c.primaryContainer}}" onclick="openKb"><image class="glyph" src="/common/keyboard.png"></image></div>
+      <div class="icon middle" style="background-color: {{c.primaryContainer}}" onclick="openKb"><image class="glyph" src="/common/idea.png"></image></div>
       <div class="icon right" style="background-color: {{c.secondaryContainer}}" onclick="more"><image class="glyph" src="/common/more.png"></image></div>
       <div class="kb" if="{{kb}}" style="background-color: {{c.surface}}">
         <text class="draft" style="color: {{c.onSurface}}">{{shown}}</text>
@@ -43,11 +45,11 @@ const SETS = [['абвг','деёж','зийк','лмно','прст','уфхц'
 const NAMES = ['РУ','EN','123']
 const IDEAS = ['Предложи одну интересную идею на сегодня.', 'Расскажи удивительный факт.', 'Дай короткую разминку на две минуты.', 'Придумай загадку.']
 export default {
-  private: { kb: false, draft: '', shown: '', keys: SETS[0], lang: 0, group: false, nextName: 'EN', splash: true, stage: 1, greet: '', turn: 0, online: false, busy: false, messages: [], models: [], index: 0, c: { surface: '#141218', onSurface: '#E6E0E9', primary: '#D0BCFF', primaryContainer: '#4F378B', onPrimaryContainer: '#EADDFF', secondaryContainer: '#4A4458' }, modelName: 'Нет модели' },
+  private: { kb: false, draft: '', shown: '', keys: SETS[0], lang: 0, group: false, nextName: 'EN', splash: true, greet: 'Привет! Нажми сюда, чтобы начать.', turn: 0, online: false, busy: false, messages: [], models: [], index: 0, c: { surface: '#141218', onSurface: '#E6E0E9', primary: '#D0BCFF', primaryContainer: '#4F378B', onPrimaryContainer: '#EADDFF', secondaryContainer: '#4A4458' }, modelName: 'Нет модели' },
   onInit() {
     const h = new Date().getHours()
     this.greet = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'
-    setTimeout(() => { this.stage = 2 }, 900)
+    setTimeout(() => { this.splash = false }, 1600)
     this.conn = interconnect.instance()
     this.conn.onopen = () => { this.online = true; this.send({ t: 'models' }) }
     this.conn.onclose = this.conn.onerror = () => { this.online = false; this.busy = false }
@@ -55,7 +57,7 @@ export default {
     storage.get({ key: 'theme', success: (v) => { if (v) this.c = JSON.parse(v) } })
     storage.get({ key: 'chat', success: (v) => { if (v) this.messages = JSON.parse(v) } })
     storage.get({ key: 'model', success: (v) => { if (v) { this.model = JSON.parse(v); this.modelName = this.model.n } } })
-    setTimeout(() => { this.splash = false; this.send({ t: 'models' }) }, 2300)
+    setTimeout(() => { this.send({ t: 'models' }) }, 2200)
   },
   send(data) {
     this.conn.send({ data, success: () => { this.online = true }, fail: () => { this.online = false; this.busy = false; this.modelName = 'Нет связи с Bridge' } })
@@ -69,7 +71,6 @@ export default {
       this.pick(i < 0 ? 0 : i)
     } else if (m.t === 'say') this.ask(m.s)
     else if (m.id !== this.reqId) return
-    else if (m.t === 'generating') this.busy = true
     else if (m.t === 'generating') this.busy = true
     else if (m.t === 'delta') this.append(m.s)
     else if (m.t === 'err') { this.append('⚠ ' + m.s); this.finish() }
@@ -123,22 +124,23 @@ export default {
 <style>
 .root { width: 466px; height: 466px; background-color: #000000; flex-direction: column; align-items: center; justify-content: center; }
 .screen { width: 466px; height: 466px; }
-.hello { width: 300px; margin-top: 24px; color: #e9e6ff; font-size: 28px; text-align: center; }
-.art { width: 180px; height: 180px; }
-.petal { width: 180px; height: 180px; animation-name: turn; animation-duration: 900ms; }
-.bloom { width: 180px; height: 180px; animation-name: bloom; animation-duration: 1400ms; }
+.splash { width: 466px; height: 466px; align-items: center; justify-content: center; }
+.hello { position: absolute; top: 326px; left: 80px; width: 306px; font-size: 28px; text-align: center; }
+.bloom { width: 194px; height: 188px; animation-name: bloom; animation-duration: 1400ms; }
 .top { position: absolute; top: 34px; left: 70px; width: 326px; height: 40px; align-items: center; justify-content: center; }
 .dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 10px; background-color: #6b6878; }
 .on { background-color: #8ab4ff; }
-.model { max-width: 240px; lines: 1; text-overflow: ellipsis; color: #9d99b3; font-size: 22px; }
-.chat { position: absolute; top: 86px; left: 68px; width: 330px; height: 256px; }
-.item { flex-direction: column; align-items: center; padding: 10px 0; }
-.user { max-width: 300px; padding: 10px 22px; border-radius: 36px; background-color: #262434; color: #c9bfff; font-size: 24px; text-align: center; }
-.assistant { width: 330px; color: #f4f2ff; font-size: 27px; line-height: 38px; text-align: center; }
-.empty { position: absolute; top: 290px; left: 68px; width: 330px; color: #e9e6ff; font-size: 30px; text-align: center; }
+.model { max-width: 240px; lines: 1; text-overflow: ellipsis; font-size: 22px; }
+.chat { position: absolute; top: 82px; left: 54px; width: 358px; height: 276px; }
+.item { flex-direction: row; align-items: flex-start; padding: 8px 0; }
+.avatar { width: 42px; height: 42px; margin-right: 8px; }
+.bubble { width: 300px; flex-direction: column; align-items: flex-start; }
+.user { max-width: 290px; padding: 10px 20px; border-radius: 28px; font-size: 23px; }
+.assistant { width: 300px; padding: 8px 4px; font-size: 25px; }
+.empty { position: absolute; top: 286px; left: 68px; width: 330px; font-size: 30px; text-align: center; }
 .ring { position: absolute; left: 12px; top: 12px; width: 442px; height: 442px; border: 1px solid #7765A8; border-radius: 221px; opacity: 0.38; }
 .icon { position: absolute; width: 72px; height: 72px; border-radius: 36px; align-items: center; justify-content: center; }
-.glyph { width: 72px; height: 72px; }
+.glyph { width: 52px; height: 52px; }
 .kb { position: absolute; top: 0; left: 0; width: 466px; height: 466px; }
 .draft { position: absolute; top: 46px; left: 103px; width: 260px; height: 44px; font-size: 28px; text-align: center; lines: 1; }
 .grid { position: absolute; top: 98px; left: 95px; width: 276px; height: 252px; flex-wrap: wrap; }
