@@ -154,38 +154,33 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
                     .put("messages", JSONArray().put(JSONObject().put("role", "user").put("text", question))))
             }
             "ask" -> {
-                status("Часы прислали вопрос. Отправляю запрос в Gemini…")
+                val requestId = message.optLong("id", System.currentTimeMillis())
+                val history = message.optJSONArray("messages") ?: JSONArray()
+                status("Принят запрос от часов. Запрашиваю Gemini…")
                 answerJob?.cancel()
                 answerJob = scope.launch {
-                    val requestId = message.optLong("id", System.currentTimeMillis())
                     fun reply(type: String, text: String = "") {
                         send(JSONObject().put("t", type).put("id", requestId).put("s", text))
                     }
-                    val history = message.optJSONArray("messages") ?: JSONArray()
                     try {
-                        if (history.length() == 0) throw IOException("Пустой запрос")
+                        if (history.length() == 0) throw IOException("Часы прислали пустой вопрос")
                         reply("generating")
-                        val buffer = StringBuilder()
-                        var lastSentAt = 0L
-                        ai.stream(history) { chunk ->
+                        val answer = ai.generate(history)
+                        status("Gemini ответила. Передаю текст на часы…")
+                        // Send short ordered-looking chunks for the watch typewriter UI.
+                        answer.chunked(48).forEach { chunk ->
                             ensureActive()
-                            buffer.append(chunk)
-                            val now = System.currentTimeMillis()
-                            if (now - lastSentAt >= 250 && buffer.isNotEmpty()) {
-                                reply("delta", buffer.toString())
-                                buffer.clear()
-                                lastSentAt = now
-                            }
+                            reply("delta", chunk)
+                            delay(90)
                         }
-                        if (buffer.isNotEmpty()) reply("delta", buffer.toString())
                         reply("done")
-                        status("Ответ Gemini отправлен на часы")
+                        status("Ответ Gemini передан на часы")
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
                         val reason = error.message ?: "Не удалось получить ответ Gemini"
                         reply("err", reason)
-                        status("Ошибка обработки запроса с часов: $reason")
+                        status("Ошибка Gemini: $reason")
                     }
                 }
             }
