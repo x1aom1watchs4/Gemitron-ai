@@ -26,10 +26,8 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val connectionText by BridgeService.status
             var geminiKey by remember { mutableStateOf("") }
-            var mimoKey by remember { mutableStateOf("") }
             var groqKey by remember { mutableStateOf("") }
             var keyStatus by remember { mutableStateOf(if (store.hasGeminiKey()) "Gemini API Key сохранён на этом телефоне" else "Добавьте Gemini API Key") }
-            var mimoStatus by remember { mutableStateOf(if (store.hasMiMoKey()) "MiMo API Key сохранён на этом телефоне" else "MiMo ещё не настроена") }
             var groqStatus by remember { mutableStateOf(if (store.hasGroqKey()) "Groq API Key сохранён на этом телефоне" else "Groq ещё не настроен") }
             var prompt by remember { mutableStateOf("") }
             var answer by remember { mutableStateOf("") }
@@ -52,7 +50,7 @@ class MainActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text("Nemetron Bridge", style = MaterialTheme.typography.headlineMedium)
-                        Text("Телефон использует своё интернет-соединение и передаёт ответы Gemini, MiMo и Groq на часы.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Телефон использует своё интернет-соединение и передаёт ответы Gemini и Groq на часы.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Card {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Связь с Xiaomi Watch", style = MaterialTheme.typography.titleLarge)
@@ -72,7 +70,7 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Модель", style = MaterialTheme.typography.titleLarge)
                                 Text("Gemini 3.6 Flash", style = MaterialTheme.typography.headlineSmall)
-                                Text("Gemini, Xiaomi MiMo и Groq. Выбор модели — нажатием на название модели на часах.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Gemini и Groq. Выбор модели — нажатием на название модели на часах.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 OutlinedTextField(value = geminiKey, onValueChange = { geminiKey = it },
                                     label = { Text("Gemini API Key") },
                                     visualTransformation = PasswordVisualTransformation(), singleLine = true,
@@ -100,33 +98,6 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Text(keyStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 HorizontalDivider()
-                                Text("Xiaomi MiMo V2.6 Flash", style = MaterialTheme.typography.titleMedium)
-                                OutlinedTextField(value = mimoKey, onValueChange = { mimoKey = it },
-                                    label = { Text("MiMo API Key") },
-                                    visualTransformation = PasswordVisualTransformation(), singleLine = true,
-                                    modifier = Modifier.fillMaxWidth())
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(elevation = tactileElevation, enabled = mimoKey.isNotBlank(), onClick = {
-                                        scope.launch {
-                                            runCatching { withContext(Dispatchers.IO) { store.putMiMoKey(mimoKey) } }
-                                                .onSuccess { mimoStatus = "MiMo ключ сохранён с шифрованием Android Keystore" }
-                                                .onFailure { mimoStatus = it.message ?: "Не удалось сохранить MiMo ключ" }
-                                        }
-                                    }, modifier = Modifier.weight(1f)) { Text("Сохранить MiMo") }
-                                    OutlinedButton(elevation = tactileElevation, onClick = {
-                                        scope.launch {
-                                            mimoStatus = "Проверяем MiMo V2.6 Flash…"
-                                            runCatching {
-                                                withContext(Dispatchers.IO) {
-                                                    if (mimoKey.isNotBlank()) store.putMiMoKey(mimoKey)
-                                                    ai.testMiMo()
-                                                }
-                                            }.onSuccess { mimoStatus = "MiMo отвечает — ключ работает" }
-                                                .onFailure { mimoStatus = it.message ?: "Ошибка MiMo" }
-                                        }
-                                    }, modifier = Modifier.weight(1f)) { Text("Проверить") }
-                                }
-                                Text(mimoStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 HorizontalDivider()
                                 Text("Groq — GPT OSS 20B", style = MaterialTheme.typography.titleMedium)
                                 OutlinedTextField(value = groqKey, onValueChange = { groqKey = it },
