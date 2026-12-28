@@ -26,8 +26,8 @@
           </div>
         </list-item>
       </list>
-      <image class="btn b1" src="/common/bubbles/back.png" onclick="backPress"></image>
-      <image class="btn b2" src="/common/bubbles/new.png" onclick="newPress"></image>
+      <image class="btn b1 {{press == 'back' ? 'pressed' : ''}}" src="/common/bubbles/back.png" onclick="backPress"></image>
+      <image class="btn b2 {{press == 'new' ? 'pressed' : ''}}" src="/common/bubbles/new.png" onclick="newPress"></image>
     </div>
 
     <div class="full" if="{{screen == 'kb'}}">
@@ -299,6 +299,8 @@ text { font-family: ru; }
 .chipz { left: 126px; top: 36px; width: 224px; height: 52px; }
 .micz { left: 78px; top: 328px; width: 106px; height: 108px; }
 .askz { left: 184px; top: 328px; width: 205px; height: 108px; }
+.pressed { animation-name: buttonPress; animation-duration: 180ms; animation-timing-function: ease-out; }
+@keyframes buttonPress { 0% { transform: scale(1); } 45% { transform: scale(0.88); } 100% { transform: scale(1); } }
 .feedback { position: absolute; border-radius: 48px; background-color: rgba(255,255,255,0.22); border: 2px solid rgba(255,255,255,0.52); animation-name: tapBloom; animation-duration: 180ms; animation-timing-function: ease-out; }
 .mic-feedback { left: 78px; top: 328px; width: 106px; height: 108px; }
 .ask-feedback { left: 184px; top: 328px; width: 205px; height: 108px; }
