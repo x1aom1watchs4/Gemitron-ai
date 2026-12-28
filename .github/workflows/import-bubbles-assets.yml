@@ -23,7 +23,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path, PurePosixPath
-          from zipfile import ZipFile
+          from zipfile import ZipFile\n          import shutil
 
           archive = Path("nemetron-ai-bubbles.zip")
           if not archive.is_file():
@@ -32,7 +32,7 @@ jobs:
           assets = Path("NemetronWatch/src/common/bubbles")
           reference = Path("docs/bubbles-design-reference")
           assets.mkdir(parents=True, exist_ok=True)
-          reference.mkdir(parents=True, exist_ok=True)
+          reference.mkdir(parents=True, exist_ok=True)\n          shutil.rmtree(Path("NemetronWatch/design-reference"), ignore_errors=True)
 
           allowed_assets = {
               "kb_en.png", "send.png", "back.png", "flower.png",
@@ -74,7 +74,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A NemetronWatch/src/common/bubbles NemetronWatch/design-reference docs/bubbles-design-reference
+          git add -A NemetronWatch docs/bubbles-design-reference
           if git diff --cached --quiet; then
             echo "No extracted files changed."
           else
