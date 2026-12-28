@@ -1,161 +1,306 @@
 <template>
-  <div class="root" style="background-color: {{c.surface}}">
-    <div class="splash" if="{{splash}}">
-      <image class="bloom" src="/common/logo.png"></image>
-      <text class="hello" style="color: {{c.onSurface}}">Привет, чем займёмся?</text>
+  <div class="root">
+    <image class="full" src="/common/bubbles/bg.png"></image>
+
+    <image class="splash" src="/common/bubbles/flower.png" if="{{screen == 'splash'}}"></image>
+
+    <div class="full" if="{{screen == 'home'}}">
+      <image class="full" src="/common/bubbles/home.png"></image>
+      <image class="flower" src="/common/bubbles/flower.png"></image>
+      <text class="model" style="color: {{c.primary}}">{{modelName}}</text>
+      <div class="zone chipz" onclick="nextModel"></div>
+      <div class="zone micz" onclick="quick"></div>
+      <div class="zone askz" onclick="openKb"></div>
     </div>
-    <div class="screen" else>
-      <div class="ring"></div>
-      <div class="top" onclick="nextModel">
-        <div class="{{online ? 'dot on' : 'dot'}}"></div>
-        <image class="mini" src="/common/logo.png" show="{{busy}}"></image>
-        <text class="model" style="color: {{c.primary}}">{{modelName}}</text>
-      </div>
-      <image class="orb" src="/common/logo.png" show="{{messages.length == 0}}"></image>
+
+    <div class="full" if="{{screen == 'chat'}}">
+      <image class="spark" src="/common/bubbles/spark.png"></image>
       <list class="chat" id="chat">
-        <list-item type="m" class="item" for="{{messages}}">
-          <image class="avatar" src="{{$item.role == 'user' ? '/common/idea.png' : '/common/logo.png'}}"></image>
-          <div class="bubble">
-            <text class="{{$item.role}}" style="color: {{$item.role == 'user' ? c.onPrimaryContainer : c.onSurface}}; background-color: {{$item.role == 'user' ? c.primaryContainer : c.surface}}">{{$item.text || '•  •  •'}}</text>
+        <list-item type="{{$item.role}}" class="row" for="{{messages}}">
+          <image class="{{busy && !$item.text ? 'ava spin' : 'ava'}}" src="{{$item.role == 'user' ? '/common/bubbles/user.png' : '/common/bubbles/flower.png'}}"></image>
+          <div class="col">
+            <text class="name" if="{{$item.role == 'assistant'}}" style="color: {{c.primary}}">{{$item.model || modelName}}</text>
+            <text class="{{$item.role}}" style="color: {{$item.role == 'user' ? c.onPrimaryContainer : c.onSurface}}; background-color: {{$item.role == 'user' ? c.primaryContainer : c.surface}}">{{$item.text || '...'}}</text>
           </div>
         </list-item>
       </list>
-      <text class="empty" onclick="quick" style="color: {{c.onSurface}}" show="{{messages.length == 0}}">{{greet}}</text>
-      <div class="icon left" style="background-color: {{c.secondaryContainer}}" onclick="reset"><image class="glyph" src="/common/new.png"></image></div>
-      <div class="icon middle" style="background-color: {{c.primaryContainer}}" onclick="openKb"><image class="glyph" src="/common/idea.png"></image></div>
-      <div class="icon right" style="background-color: {{c.secondaryContainer}}" onclick="more"><image class="glyph" src="/common/more.png"></image></div>
-      <div class="kb" if="{{kb}}" style="background-color: {{c.surface}}">
-        <text class="draft" style="color: {{c.onSurface}}">{{shown}}</text>
-        <div class="grid">
-          <text class="key" for="{{keys}}" onclick="tap($item)" style="background-color: {{c.secondaryContainer}}; color: {{c.onSurface}}; opacity: {{$item ? 1 : 0}}">{{$item}}</text>
-        </div>
-        <text class="ctl c1" style="background-color: {{c.secondaryContainer}}; color: {{c.onSurface}}" onclick="nextLang">{{nextName}}</text>
-        <text class="ctl c2" style="background-color: {{c.secondaryContainer}}; color: {{c.onSurface}}" onclick="space">пробел</text>
-        <text class="ctl c3" style="background-color: {{c.secondaryContainer}}; color: {{c.onSurface}}" onclick="erase">стер.</text>
-        <text class="ctl c4" style="background-color: {{c.primaryContainer}}; color: {{c.onPrimaryContainer}}" onclick="enter">OK</text>
-      </div>
+      <image class="btn b1" src="/common/bubbles/back.png" onclick="goHome"></image>
+      <image class="btn b2" src="/common/bubbles/new.png" onclick="reset"></image>
+    </div>
+
+    <div class="full" if="{{screen == 'kb'}}">
+      <image class="full" src="/common/bubbles/kb_{{layer}}.png"></image>
+      <text class="draft" style="color: {{c.onSurface}}">{{shown}}</text>
+      <image class="send" src="/common/bubbles/send.png" if="{{draft}}" onclick="enter"></image>
+      <div class="key" for="{{keys}}" style="left: {{$item.x}}px; top: {{$item.y}}px" onclick="tap($item.c)"></div>
+      <div class="zone shift" onclick="shift"></div>
+      <div class="zone space" onclick="space"></div>
+      <div class="zone del" onclick="erase"></div>
     </div>
   </div>
 </template>
+
 <script>
 import interconnect from '@system.interconnect'
 import storage from '@system.storage'
 import vibrator from '@system.vibrator'
-const SETS = [['абвг','деёж','зийк','лмно','прст','уфхц','чшщъ','ыьэю','я.,?'],['abc','def','ghi','jkl','mno','pqr','stu','vwx','yz.?'],['123','456','789','0+-=','!:()','/*%@','','','']]
-const NAMES = ['РУ','EN','123']
-const IDEAS = ['Предложи одну интересную идею на сегодня.', 'Расскажи удивительный факт.', 'Дай короткую разминку на две минуты.', 'Придумай загадку.']
+
+const X = [[45,86,128,170,212,254,297,339,381,425],[42,85,127,171,213,256,298,340,384,427],[53,101,147,193,238,282,328,372,417]]
+const Y = [153,225,298]
+const LAYERS = {
+  ru: ['йцукенгшщз','фывапролдж','ячсмитьбю'],
+  ex: ['1234567890','хъэё.,?!-:',';()"/+=%@'],
+  en: ['qwertyuiop',"asdfghjkl'",'zxcvbnm,.']
+}
+const NEXT = { ru: 'ex', ex: 'en', en: 'ru' }
+const IDEAS = [
+  'Предложи одну интересную идею на сегодня.',
+  'Расскажи удивительный факт.',
+  'Дай короткую разминку для мозга.',
+  'Придумай загадку.'
+]
+function keysOf(name) {
+  const keys = []
+  LAYERS[name].forEach((row, r) => row.split('').forEach((c, i) => keys.push({ c, x: X[r][i] - 21, y: Y[r] - 34 })))
+  return keys
+}
+
 export default {
-  private: { kb: false, draft: '', shown: '', keys: SETS[0], lang: 0, group: false, nextName: 'EN', splash: true, greet: 'Привет! Нажми сюда, чтобы начать.', turn: 0, online: false, busy: false, messages: [], models: [], index: 0, c: { surface: '#141218', onSurface: '#E6E0E9', primary: '#D0BCFF', primaryContainer: '#4F378B', onPrimaryContainer: '#EADDFF', secondaryContainer: '#4A4458' }, modelName: 'Нет модели' },
+  private: {
+    screen: 'splash',
+    busy: false,
+    online: false,
+    messages: [],
+    models: [],
+    index: 0,
+    modelName: 'Подключение…',
+    layer: 'ru',
+    keys: keysOf('ru'),
+    draft: '',
+    shown: '',
+    turn: 0,
+    c: {
+      surface: '#F4F1FA',
+      onSurface: '#172044',
+      primary: '#5637C8',
+      primaryContainer: '#DCD5FF',
+      onPrimaryContainer: '#25145F',
+      secondaryContainer: '#E8E2F4'
+    }
+  },
+
   onInit() {
-    const h = new Date().getHours()
-    this.greet = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'
-    setTimeout(() => { this.splash = false }, 1600)
     this.conn = interconnect.instance()
-    this.conn.onopen = () => { this.online = true; this.send({ t: 'models' }) }
-    this.conn.onclose = this.conn.onerror = () => { this.online = false; this.busy = false }
-    this.conn.onmessage = (e) => this.receive(typeof e.data === 'string' ? JSON.parse(e.data) : e.data)
+    this.conn.onopen = () => {
+      this.online = true
+      this.send({ t: 'models' })
+    }
+    this.conn.onclose = this.conn.onerror = () => {
+      this.online = false
+      this.busy = false
+      this.modelName = 'Bridge offline'
+    }
+    this.conn.onmessage = (e) => {
+      const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data
+      this.receive(data)
+    }
+
     storage.get({ key: 'theme', success: (v) => { if (v) this.c = JSON.parse(v) } })
     storage.get({ key: 'chat', success: (v) => { if (v) this.messages = JSON.parse(v) } })
-    storage.get({ key: 'model', success: (v) => { if (v) { this.model = JSON.parse(v); this.modelName = this.model.n } } })
-    setTimeout(() => { this.send({ t: 'models' }) }, 2200)
+    storage.get({ key: 'model', success: (v) => {
+      if (v) {
+        this.model = JSON.parse(v)
+        this.modelName = this.model.n
+      }
+    } })
+
+    setTimeout(() => {
+      if (this.screen === 'splash') this.screen = 'home'
+      this.send({ t: 'models' })
+    }, 1600)
   },
+
   send(data) {
-    this.conn.send({ data, success: () => { this.online = true }, fail: () => { this.online = false; this.busy = false; this.modelName = 'Нет связи с Bridge' } })
+    this.conn.send({
+      data,
+      success: () => { this.online = true },
+      fail: () => {
+        this.online = false
+        this.busy = false
+        if (!this.model) this.modelName = 'Bridge offline'
+      }
+    })
   },
+
   receive(m) {
-    this.online = true
-    if (m.t === 'theme') { this.c = m.c; storage.set({ key: 'theme', value: JSON.stringify(m.c) }) }
-    else if (m.t === 'models') {
+    if (m.t === 'theme') {
+      this.c = m.c
+      storage.set({ key: 'theme', value: JSON.stringify(m.c) })
+    } else if (m.t === 'models') {
       this.models = m.list || []
       const i = this.models.findIndex((x) => this.model && x.id === this.model.id)
       this.pick(i < 0 ? 0 : i)
-    } else if (m.t === 'say') this.ask(m.s)
-    else if (m.id !== this.reqId) return
-    else if (m.t === 'generating') this.busy = true
-    else if (m.t === 'delta') this.append(m.s)
-    else if (m.t === 'err') { this.append('⚠ ' + m.s); this.finish() }
-    else if (m.t === 'done') this.finish()
+    } else if (m.t === 'say') {
+      this.ask(m.s)
+    } else if (m.id !== this.reqId) {
+      return
+    } else if (m.t === 'generating') {
+      this.busy = true
+    } else if (m.t === 'delta') {
+      this.append(m.s)
+    } else if (m.t === 'err') {
+      this.append('⚠ ' + m.s)
+      this.finish()
+    } else if (m.t === 'done') {
+      this.finish()
+    }
   },
+
   pick(i) {
-    if (!this.models.length) { this.modelName = 'Нет модели'; return }
-    this.index = i; this.model = this.models[i]; this.modelName = this.model.n
+    if (!this.models.length) {
+      if (!this.model) this.modelName = 'Нет модели'
+      return
+    }
+    this.index = i
+    this.model = this.models[i]
+    this.modelName = this.model.n
     storage.set({ key: 'model', value: JSON.stringify(this.model) })
   },
-  openKb() { this.kb = true; this.layout(); this.type(this.draft) },
-  layout() { this.group = false; this.keys = SETS[this.lang]; this.nextName = NAMES[(this.lang + 1) % 3] },
-  type(text) { this.draft = text.slice(0, 200); this.shown = this.draft ? this.draft.slice(-16) + '|' : 'Введите текст' },
-  tap(key) {
-    if (!key) return
-    if (this.group) { if (key !== 'назад') this.type(this.draft + key); this.layout() }
-    else { this.group = true; this.keys = ['', key[0], '', key[1] || '', 'назад', key[2] || '', '', key[3] || '', ''] }
+
+  nextModel() {
+    if (this.models.length) this.pick((this.index + 1) % this.models.length)
+    else this.send({ t: 'models' })
   },
-  nextLang() { this.lang = (this.lang + 1) % 3; this.layout() },
-  space() { this.type(this.draft + ' ') },
-  erase() { if (this.draft) this.type(this.draft.slice(0, -1)); else this.kb = false },
+
+  openKb() {
+    this.screen = 'kb'
+    this.type(this.draft)
+  },
+
+  goHome() {
+    this.screen = 'home'
+  },
+
+  quick() {
+    this.ask(IDEAS[this.turn++ % IDEAS.length])
+  },
+
+  reset() {
+    this.messages = []
+    this.busy = false
+    this.reqId = 0
+    this.save()
+    this.screen = 'home'
+  },
+
+  type(text) {
+    this.draft = text.slice(0, 200)
+    this.shown = this.draft ? this.draft.slice(-18) + '|' : ''
+  },
+
+  tap(c) {
+    if (!c) return
+    this.type(this.draft + (this.draft ? c : c.toUpperCase()))
+  },
+
+  shift() {
+    this.layer = NEXT[this.layer]
+    this.keys = keysOf(this.layer)
+  },
+
+  space() {
+    this.type(this.draft + ' ')
+  },
+
+  erase() {
+    if (this.draft) this.type(this.draft.slice(0, -1))
+    else this.screen = 'home'
+  },
+
   enter() {
     const text = this.draft.trim()
-    if (!text) { this.kb = false; return }
-    if (this.busy || !this.model) { this.shown = this.busy ? 'Подождите ответа' : 'Нет модели'; return }
-    this.kb = false; this.draft = ''; this.ask(text)
+    if (!text) return
+    if (this.busy || !this.model) {
+      this.shown = this.busy ? 'Подождите ответа' : 'Нет модели или связи'
+      return
+    }
+    if (this.ask(text)) this.type('')
   },
-  nextModel() { if (this.models.length) this.pick((this.index + 1) % this.models.length); else this.send({ t: 'models' }) },
-  quick() { this.ask(IDEAS[this.turn++ % IDEAS.length]) },
-  more() { this.ask('Продолжай.') },
-  reset() { this.messages = []; this.busy = false; this.reqId = 0; this.save() },
+
   ask(text) {
-    if (this.busy || !this.model || !text) return
+    if (this.busy || !this.model || !text) return false
     vibrator.vibrate({ mode: 'short' })
-    this.busy = true; this.reqId = Date.now()
+    this.busy = true
+    this.reqId = Date.now()
     this.messages = this.messages.concat({ role: 'user', text }).slice(-19)
     const history = this.messages.slice(-7).filter((x) => x.text)
-    this.messages = this.messages.concat({ role: 'assistant', text: '' })
-    this.send({ t: 'ask', id: this.reqId, provider: this.model.p, model: this.model.id, messages: history })
+    this.messages = this.messages.concat({ role: 'assistant', text: '', model: this.modelName })
+    this.screen = 'chat'
+    this.save()
+    this.send({
+      t: 'ask',
+      id: this.reqId,
+      provider: this.model.p,
+      model: this.model.id,
+      messages: history
+    })
+    return true
   },
+
   append(s) {
     const i = this.messages.length - 1
-    if (i < 0 || !this.messages[i] || this.messages[i].role !== 'assistant') return
-    this.messages.splice(i, 1, { role: 'assistant', text: this.messages[i].text + s })
-    this.$element('chat').scrollTo({ index: i })
+    const last = this.messages[i]
+    if (!last || last.role !== 'assistant') return
+    this.messages.splice(i, 1, {
+      role: 'assistant',
+      model: last.model || this.modelName,
+      text: last.text + s
+    })
+    const list = this.$element('chat')
+    if (list) list.scrollTo({ index: i })
   },
-  finish() { vibrator.vibrate({ mode: 'short' }); this.busy = false; this.save() },
-  save() { storage.set({ key: 'chat', value: JSON.stringify(this.messages) }) }
+
+  finish() {
+    this.busy = false
+    this.save()
+    vibrator.vibrate({ mode: 'short' })
+  },
+
+  save() {
+    storage.set({ key: 'chat', value: JSON.stringify(this.messages) })
+  }
 }
 </script>
+
 <style>
-.root { width: 466px; height: 466px; background-color: #000000; flex-direction: column; align-items: center; justify-content: center; }
-.screen { width: 466px; height: 466px; }
-.splash { width: 466px; height: 466px; align-items: center; justify-content: center; }
-.hello { position: absolute; top: 326px; left: 80px; width: 306px; font-size: 28px; text-align: center; }
-.bloom { width: 194px; height: 188px; animation-name: bloom; animation-duration: 1400ms; }
-.top { position: absolute; top: 34px; left: 70px; width: 326px; height: 40px; align-items: center; justify-content: center; }
-.dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 10px; background-color: #6b6878; }
-.on { background-color: #8ab4ff; }
-.model { max-width: 240px; lines: 1; text-overflow: ellipsis; font-size: 22px; }
-.chat { position: absolute; top: 82px; left: 54px; width: 358px; height: 276px; }
-.item { flex-direction: row; align-items: flex-start; padding: 8px 0; }
-.avatar { width: 42px; height: 42px; margin-right: 8px; }
-.bubble { width: 300px; flex-direction: column; align-items: flex-start; }
-.user { max-width: 290px; padding: 10px 20px; border-radius: 28px; font-size: 23px; }
-.assistant { width: 300px; padding: 8px 4px; font-size: 25px; }
-.empty { position: absolute; top: 286px; left: 68px; width: 330px; font-size: 30px; text-align: center; }
-.ring { position: absolute; left: 12px; top: 12px; width: 442px; height: 442px; border: 1px solid #7765A8; border-radius: 221px; opacity: 0.38; }
-.icon { position: absolute; width: 72px; height: 72px; border-radius: 36px; align-items: center; justify-content: center; }
-.glyph { width: 52px; height: 52px; }
-.kb { position: absolute; top: 0; left: 0; width: 466px; height: 466px; }
-.draft { position: absolute; top: 46px; left: 103px; width: 260px; height: 44px; font-size: 28px; text-align: center; lines: 1; }
-.grid { position: absolute; top: 98px; left: 95px; width: 276px; height: 252px; flex-wrap: wrap; }
-.key { width: 84px; height: 84px; margin: 0 4px; border-radius: 42px; font-size: 26px; text-align: center; }
-.ctl { position: absolute; width: 60px; height: 60px; border-radius: 30px; font-size: 17px; text-align: center; }
-.c1 { left: 92px; top: 356px; }
-.c2 { left: 166px; top: 378px; }
-.c3 { left: 240px; top: 378px; }
-.c4 { left: 314px; top: 356px; }
-.left { left: 105px; top: 354px; }
-.middle { left: 197px; top: 376px; }
-.right { left: 289px; top: 354px; }
-.orb { position: absolute; top: 104px; left: 138px; width: 190px; height: 190px; animation-name: breathe; animation-duration: 2400ms; animation-iteration-count: infinite; }
-.mini { width: 26px; height: 26px; margin-right: 8px; animation-name: turn; animation-duration: 1200ms; animation-iteration-count: infinite; animation-timing-function: linear; }
+@font-face { font-family: ru; src: url('/common/bubbles/ru.ttf'); }
+text { font-family: ru; }
+.root { width: 466px; height: 466px; }
+.full { position: absolute; left: 0px; top: 0px; width: 466px; height: 466px; }
+.zone { position: absolute; border-radius: 30px; }
+.key { position: absolute; width: 42px; height: 68px; border-radius: 21px; }
+.splash { position: absolute; left: 136px; top: 139px; width: 194px; height: 188px; animation-name: turn; animation-duration: 1600ms; }
+.flower { position: absolute; left: 141px; top: 93px; width: 194px; height: 188px; animation-name: turn; animation-duration: 24000ms; animation-iteration-count: infinite; animation-timing-function: linear; }
+.model { position: absolute; left: 168px; top: 46px; width: 148px; height: 32px; font-size: 19px; text-align: center; lines: 1; text-overflow: ellipsis; }
+.chipz { left: 126px; top: 36px; width: 224px; height: 52px; }
+.micz { left: 78px; top: 328px; width: 106px; height: 108px; }
+.askz { left: 184px; top: 328px; width: 205px; height: 108px; }
+.spark { position: absolute; left: 372px; top: 96px; width: 30px; height: 30px; }
+.chat { position: absolute; left: 60px; top: 70px; width: 350px; height: 310px; }
+.row { align-items: flex-start; padding: 8px 0px; }
+.ava { width: 46px; height: 46px; margin-right: 10px; }
+.spin { animation-name: turn; animation-duration: 1200ms; animation-iteration-count: infinite; animation-timing-function: linear; }
+.col { width: 290px; flex-direction: column; align-items: flex-start; }
+.name { font-size: 19px; }
+.user { max-width: 290px; padding: 8px 20px; border-radius: 24px; font-size: 23px; }
+.assistant { width: 290px; font-size: 23px; }
+.btn { position: absolute; top: 390px; width: 54px; height: 54px; }
+.b1 { left: 172px; }
+.b2 { left: 240px; }
+.draft { position: absolute; left: 73px; top: 80px; width: 320px; height: 34px; font-size: 25px; text-align: center; lines: 1; }
+.send { position: absolute; left: 207px; top: 22px; width: 52px; height: 52px; }
+.shift { left: 80px; top: 340px; width: 66px; height: 68px; }
+.space { left: 150px; top: 340px; width: 170px; height: 68px; }
+.del { left: 328px; top: 340px; width: 66px; height: 68px; }
 @keyframes turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@keyframes bloom { from { transform: rotate(-180deg) scale(0.2); opacity: 0; } to { transform: rotate(0deg) scale(1); opacity: 1; } }
-@keyframes breathe { 0% { transform: scale(0.9); } 50% { transform: scale(1.06); } 100% { transform: scale(0.9); } }
 </style>
