@@ -259,6 +259,14 @@ export default {
     vibrator.vibrate({ mode: 'short' })
     this.busy = true
     this.reqId = Date.now()
+    const activeRequestId = this.reqId
+    if (this.replyTimer) clearTimeout(this.replyTimer)
+    this.replyTimer = setTimeout(() => {
+      if (this.busy && this.reqId === activeRequestId) {
+        this.append('⚠ Телефон не прислал ответ вовремя. Проверьте связь с Bridge.')
+        this.finish()
+      }
+    }, 95000)
     this.messages = this.messages.concat({ role: 'user', text }).slice(-19)
     const history = this.messages.slice(-7).filter((x) => x.text)
     this.messages = this.messages.concat({ role: 'assistant', text: '', model: this.modelName })
@@ -289,6 +297,10 @@ export default {
 
   finish() {
     this.busy = false
+    if (this.replyTimer) {
+      clearTimeout(this.replyTimer)
+      this.replyTimer = null
+    }
     this.save()
     vibrator.vibrate({ mode: 'short' })
   },
