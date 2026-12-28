@@ -27,8 +27,10 @@ class MainActivity : ComponentActivity() {
             val connectionText by BridgeService.status
             var geminiKey by remember { mutableStateOf("") }
             var mimoKey by remember { mutableStateOf("") }
+            var groqKey by remember { mutableStateOf("") }
             var keyStatus by remember { mutableStateOf(if (store.hasGeminiKey()) "Gemini API Key сохранён на этом телефоне" else "Добавьте Gemini API Key") }
             var mimoStatus by remember { mutableStateOf(if (store.hasMiMoKey()) "MiMo API Key сохранён на этом телефоне" else "MiMo ещё не настроена") }
+            var groqStatus by remember { mutableStateOf(if (store.hasGroqKey()) "Groq API Key сохранён на этом телефоне" else "Groq ещё не настроен") }
             var prompt by remember { mutableStateOf("") }
             var answer by remember { mutableStateOf("") }
             var busy by remember { mutableStateOf(false) }
@@ -50,7 +52,7 @@ class MainActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text("Nemetron Bridge", style = MaterialTheme.typography.headlineMedium)
-                        Text("Телефон использует своё интернет-соединение и передаёт потоковый ответ Gemini на часы.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Телефон использует своё интернет-соединение и передаёт ответы Gemini, MiMo и Groq на часы.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Card {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Связь с Xiaomi Watch", style = MaterialTheme.typography.titleLarge)
@@ -70,7 +72,7 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Модель", style = MaterialTheme.typography.titleLarge)
                                 Text("Gemini 3.6 Flash", style = MaterialTheme.typography.headlineSmall)
-                                Text("Gemini и Xiaomi MiMo. Выбор модели — нажатием на название модели на часах.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Gemini, Xiaomi MiMo и Groq. Выбор модели — нажатием на название модели на часах.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 OutlinedTextField(value = geminiKey, onValueChange = { geminiKey = it },
                                     label = { Text("Gemini API Key") },
                                     visualTransformation = PasswordVisualTransformation(), singleLine = true,
@@ -125,6 +127,33 @@ class MainActivity : ComponentActivity() {
                                     }, modifier = Modifier.weight(1f)) { Text("Проверить") }
                                 }
                                 Text(mimoStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                HorizontalDivider()
+                                Text("Groq — GPT OSS 20B", style = MaterialTheme.typography.titleMedium)
+                                OutlinedTextField(value = groqKey, onValueChange = { groqKey = it },
+                                    label = { Text("Groq API Key") }, visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(elevation = tactileElevation, enabled = groqKey.isNotBlank(), onClick = {
+                                        scope.launch {
+                                            runCatching { withContext(Dispatchers.IO) { store.putGroqKey(groqKey) } }
+                                                .onSuccess { groqStatus = "Groq ключ сохранён с шифрованием Android Keystore" }
+                                                .onFailure { groqStatus = it.message ?: "Не удалось сохранить Groq ключ" }
+                                        }
+                                    }, modifier = Modifier.weight(1f)) { Text("Сохранить Groq") }
+                                    OutlinedButton(elevation = tactileElevation, onClick = {
+                                        scope.launch {
+                                            groqStatus = "Проверяем Groq GPT OSS 20B…"
+                                            runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    if (groqKey.isNotBlank()) store.putGroqKey(groqKey)
+                                                    ai.testGroq()
+                                                }
+                                            }.onSuccess { groqStatus = "Groq отвечает — ключ работает" }
+                                                .onFailure { groqStatus = it.message ?: "Ошибка Groq" }
+                                        }
+                                    }, modifier = Modifier.weight(1f)) { Text("Проверить") }
+                                }
+                                Text(groqStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 HorizontalDivider()
                                 Text("Gemini 1.0", style = MaterialTheme.typography.titleMedium)
                                 Text("Пасхалка из старой эпохи Gemini. Эта версия API уже отключена, поэтому она не будет отправлять реальные запросы.",
