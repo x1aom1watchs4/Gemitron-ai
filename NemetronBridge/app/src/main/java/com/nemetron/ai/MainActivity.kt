@@ -32,6 +32,15 @@ class MainActivity : ComponentActivity() {
             var busy by remember { mutableStateOf(false) }
             var connectionBusy by remember { mutableStateOf(false) }
 
+            // Subtle press depth: preserve the existing Material colors and shapes.
+            val tactileElevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 2.dp,
+                pressedElevation = 0.dp,
+                focusedElevation = 3.dp,
+                hoveredElevation = 3.dp,
+                disabledElevation = 0.dp
+            )
+
             MaterialTheme(colorScheme = if (android.os.Build.VERSION.SDK_INT >= 31) dynamicDarkColorScheme(this) else darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(
@@ -44,14 +53,14 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Связь с Xiaomi Watch", style = MaterialTheme.typography.titleLarge)
                                 Text(connectionText)
-                                Button(enabled = !connectionBusy, onClick = {
+                                Button(elevation = tactileElevation, enabled = !connectionBusy, onClick = {
                                     connectionBusy = true
                                     BridgeService.start(this@MainActivity)
                                     scope.launch { kotlinx.coroutines.delay(1800); connectionBusy = false }
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text(if (connectionBusy) "Подключение…" else "Подключить часы")
                                 }
-                                OutlinedButton(onClick = { BridgeService.ping() },
+                                OutlinedButton(elevation = tactileElevation, onClick = { BridgeService.ping() },
                                     modifier = Modifier.fillMaxWidth()) { Text("Проверить связь") }
                             }
                         }
@@ -65,14 +74,14 @@ class MainActivity : ComponentActivity() {
                                     visualTransformation = PasswordVisualTransformation(), singleLine = true,
                                     modifier = Modifier.fillMaxWidth())
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(enabled = geminiKey.isNotBlank(), onClick = {
+                                    Button(elevation = tactileElevation, enabled = geminiKey.isNotBlank(), onClick = {
                                         scope.launch {
                                             runCatching { withContext(Dispatchers.IO) { store.putGeminiKey(geminiKey) } }
                                                 .onSuccess { keyStatus = "Gemini ключ сохранён с шифрованием Android Keystore" }
                                                 .onFailure { keyStatus = it.message ?: "Не удалось сохранить ключ" }
                                         }
                                     }, modifier = Modifier.weight(1f)) { Text("Сохранить") }
-                                    OutlinedButton(onClick = {
+                                    OutlinedButton(elevation = tactileElevation, onClick = {
                                         scope.launch {
                                             keyStatus = "Проверяем Gemini 3.6 Flash…"
                                             runCatching {
@@ -97,7 +106,7 @@ class MainActivity : ComponentActivity() {
                                 Text("Проверка ответа", style = MaterialTheme.typography.titleLarge)
                                 OutlinedTextField(value = prompt, onValueChange = { prompt = it },
                                     label = { Text("Тестовый запрос") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                                Button(enabled = !busy && prompt.isNotBlank() && store.hasGeminiKey(), onClick = {
+                                Button(elevation = tactileElevation, enabled = !busy && prompt.isNotBlank() && store.hasGeminiKey(), onClick = {
                                     val question = prompt.trim()
                                     busy = true
                                     answer = ""
