@@ -26,7 +26,9 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val connectionText by BridgeService.status
             var geminiKey by remember { mutableStateOf("") }
+            var mimoKey by remember { mutableStateOf("") }
             var keyStatus by remember { mutableStateOf(if (store.hasGeminiKey()) "Gemini API Key сохранён на этом телефоне" else "Добавьте Gemini API Key") }
+            var mimoStatus by remember { mutableStateOf(if (store.hasMiMoKey()) "MiMo API Key сохранён на этом телефоне" else "MiMo ещё не настроена") }
             var prompt by remember { mutableStateOf("") }
             var answer by remember { mutableStateOf("") }
             var busy by remember { mutableStateOf(false) }
@@ -68,7 +70,7 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Модель", style = MaterialTheme.typography.titleLarge)
                                 Text("Gemini 3.6 Flash", style = MaterialTheme.typography.headlineSmall)
-                                Text("Одна фиксированная модель. OpenRouter убран.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Gemini и Xiaomi MiMo. Выбор модели — нажатием на название модели на часах.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 OutlinedTextField(value = geminiKey, onValueChange = { geminiKey = it },
                                     label = { Text("Gemini API Key") },
                                     visualTransformation = PasswordVisualTransformation(), singleLine = true,
@@ -95,6 +97,34 @@ class MainActivity : ComponentActivity() {
                                     }, modifier = Modifier.weight(1f)) { Text("Проверить") }
                                 }
                                 Text(keyStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                HorizontalDivider()
+                                Text("Xiaomi MiMo V2.6 Flash", style = MaterialTheme.typography.titleMedium)
+                                OutlinedTextField(value = mimoKey, onValueChange = { mimoKey = it },
+                                    label = { Text("MiMo API Key") },
+                                    visualTransformation = PasswordVisualTransformation(), singleLine = true,
+                                    modifier = Modifier.fillMaxWidth())
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(elevation = tactileElevation, enabled = mimoKey.isNotBlank(), onClick = {
+                                        scope.launch {
+                                            runCatching { withContext(Dispatchers.IO) { store.putMiMoKey(mimoKey) } }
+                                                .onSuccess { mimoStatus = "MiMo ключ сохранён с шифрованием Android Keystore" }
+                                                .onFailure { mimoStatus = it.message ?: "Не удалось сохранить MiMo ключ" }
+                                        }
+                                    }, modifier = Modifier.weight(1f)) { Text("Сохранить MiMo") }
+                                    OutlinedButton(elevation = tactileElevation, onClick = {
+                                        scope.launch {
+                                            mimoStatus = "Проверяем MiMo V2.6 Flash…"
+                                            runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    if (mimoKey.isNotBlank()) store.putMiMoKey(mimoKey)
+                                                    ai.testMiMo()
+                                                }
+                                            }.onSuccess { mimoStatus = "MiMo отвечает — ключ работает" }
+                                                .onFailure { mimoStatus = it.message ?: "Ошибка MiMo" }
+                                        }
+                                    }, modifier = Modifier.weight(1f)) { Text("Проверить") }
+                                }
+                                Text(mimoStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 HorizontalDivider()
                                 Text("Gemini 1.0", style = MaterialTheme.typography.titleMedium)
                                 Text("Пасхалка из старой эпохи Gemini. Эта версия API уже отключена, поэтому она не будет отправлять реальные запросы.",
