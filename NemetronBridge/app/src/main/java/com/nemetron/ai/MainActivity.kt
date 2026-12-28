@@ -18,19 +18,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
-    private val bridgeStatus = mutableStateOf("Не подключено")
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store = SecureStore(applicationContext)
         val ai = AiClient(store)
-        val watch = WatchLink(applicationContext, ai) { message ->
-            runOnUiThread { bridgeStatus.value = message }
-        }
-
         setContent {
             val scope = rememberCoroutineScope()
-            val connectionText by bridgeStatus
+            val connectionText by BridgeService.status
             var geminiKey by remember { mutableStateOf("") }
             var keyStatus by remember { mutableStateOf(if (store.hasGeminiKey()) "Gemini API Key сохранён на этом телефоне" else "Добавьте Gemini API Key") }
             var prompt by remember { mutableStateOf("") }
@@ -52,12 +46,12 @@ class MainActivity : ComponentActivity() {
                                 Text(connectionText)
                                 Button(enabled = !connectionBusy, onClick = {
                                     connectionBusy = true
-                                    watch.connect()
+                                    BridgeService.start(this@MainActivity)
                                     scope.launch { kotlinx.coroutines.delay(1800); connectionBusy = false }
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text(if (connectionBusy) "Подключение…" else "Подключить часы")
                                 }
-                                OutlinedButton(onClick = { watch.send(JSONObject().put("t", "ping")) },
+                                OutlinedButton(onClick = { BridgeService.ping() },
                                     modifier = Modifier.fillMaxWidth()) { Text("Проверить связь") }
                             }
                         }

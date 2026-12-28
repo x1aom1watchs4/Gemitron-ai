@@ -104,7 +104,11 @@ export default {
       this.modelName = 'Bridge offline'
     }
     this.conn.onmessage = (e) => {
-      const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data
+      const payload = e && e.data !== undefined ? e.data : e
+      const parsed = typeof payload === 'string' ? JSON.parse(payload) : payload
+      const data = parsed && parsed.data !== undefined
+        ? (typeof parsed.data === 'string' ? JSON.parse(parsed.data) : parsed.data)
+        : parsed
       this.receive(data)
     }
 
@@ -127,10 +131,14 @@ export default {
     this.conn.send({
       data,
       success: () => { this.online = true },
-      fail: () => {
+      fail: (error) => {
         this.online = false
-        this.busy = false
-        if (!this.model) this.modelName = 'Bridge offline'
+        if (data.t === 'ask' && data.id === this.reqId) {
+          this.append('⚠ Не удалось отправить запрос телефону: ' + ((error && error.data) || 'нет связи с Bridge'))
+          this.finish()
+        } else if (!this.model) {
+          this.modelName = 'Bridge offline'
+        }
       }
     })
   },
@@ -294,7 +302,7 @@ text { font-family: ru; }
 .zone { position: absolute; border-radius: 30px; }
 .key { position: absolute; width: 42px; height: 68px; border-radius: 21px; }
 .splash { position: absolute; left: 136px; top: 139px; width: 194px; height: 188px; animation-name: turn; animation-duration: 1600ms; }
-.flower { position: absolute; left: 141px; top: 93px; width: 194px; height: 188px; animation-name: turn; transform-origin: 50% 50%; animation-duration: 16000ms; animation-iteration-count: infinite; animation-timing-function: linear; }
+.flower { position: absolute; left: 141px; top: 93px; width: 194px; height: 188px; transform: rotate(0deg); transform-origin: 97px 94px; animation-name: turn; animation-duration: 3200ms; animation-iteration-count: infinite; animation-timing-function: linear; }
 .model { position: absolute; left: 168px; top: 46px; width: 148px; height: 32px; font-size: 19px; text-align: center; lines: 1; text-overflow: ellipsis; }
 .chipz { left: 126px; top: 36px; width: 224px; height: 52px; }
 .micz { left: 78px; top: 328px; width: 106px; height: 108px; }
@@ -322,5 +330,5 @@ text { font-family: ru; }
 .shift { left: 80px; top: 340px; width: 66px; height: 68px; }
 .space { left: 150px; top: 340px; width: 170px; height: 68px; }
 .del { left: 328px; top: 340px; width: 66px; height: 68px; }
-@keyframes turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes turn { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 </style>
