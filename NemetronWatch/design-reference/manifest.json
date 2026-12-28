@@ -1,3 +1,0 @@
-{"package":"com.nemetron.ai","name":"Nemetron AI","versionName":"0.1.0","versionCode":1,"minPlatformVersion":1000,"icon":"/common/logo.png",
-"features":[{"name":"system.interconnect"},{"name":"system.storage"},{"name":"system.vibrator"}],
-"config":{"designWidth":466},"router":{"entry":"pages/index","pages":{"pages/index":{"component":"index"}}}}
