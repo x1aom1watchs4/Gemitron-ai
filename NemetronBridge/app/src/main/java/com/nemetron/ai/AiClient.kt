@@ -48,6 +48,54 @@ class AiClient(private val store: SecureStore) {
         }
     }
 
+    fun generate(messages: JSONArray, provider: String, model: String): String {
+        if (provider == "mimo") return generateMiMo(messages, model)
+        return generate(messages)
+    }
+
+    fun testMiMo() {
+        val history = JSONArray().put(JSONObject().put("role", "user").put("text", "Ответь одним словом: работает"))
+        generateMiMo(history, "mimo-v2.6-flash")
+    }
+
+    private fun generateMiMo(messages: JSONArray, model: String): String {
+        val key = store.getMiMoKey() ?: throw IOException("Добавьте MiMo API Key в приложении на телефоне")
+        val chat = JSONArray()
+        chat.put(JSONObject().put("role", "system").put("content", "Ты Nemetron AI — краткий и полезный ассистент. Отвечай на русском, если пользователь пишет по-русски."))
+        for (i in 0 until messages.length()) {
+            val item = messages.getJSONObject(i)
+            val text = item.optString("text")
+            if (text.isNotBlank()) chat.put(JSONObject()
+                .put("role", if (item.optString("role") == "user") "user" else "assistant")
+                .put("content", text))
+        }
+        if (chat.length() <= 1) throw IOException("Вопрос пустой")
+        val body = JSONObject().put("model", model.ifBlank { "mimo-v2.6-flash" })
+            .put("messages", chat).put("max_completion_tokens", 1024)
+            .put("temperature", 0.7).put("stream", false)
+            .put("thinking", JSONObject().put("type", "disabled"))
+        val req = Request.Builder().url("https://api.xiaomimimo.com/v1/chat/completions")
+            .header("api-key", key).header("Content-Type", "application/json")
+            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+        http.newCall(req).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = runCatching { JSONObject(raw).optString("message") }.getOrNull()
+                val reason = when (response.code) {
+                    401, 403 -> "MiMo отклонила ключ или доступ (HTTP ${response.code})"
+                    404 -> "Модель MiMo не найдена (HTTP 404)"
+                    429 -> "Лимит запросов MiMo исчерпан (HTTP 429)"
+                    else -> "Ошибка MiMo API: HTTP ${response.code}"
+                }
+                throw IOException(if (!detail.isNullOrBlank()) "$reason: $detail" else reason)
+            }
+            val result = JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)
+                ?.optJSONObject("message")?.optString("content").orEmpty().trim()
+            if (result.isBlank()) throw IOException("MiMo не вернула текст ответа")
+            return result
+        }
+    }
+
     // Use a bounded, ordinary JSON response. The watch still displays it as a
     // typewriter stream, but the phone no longer depends on fragile SSE parsing.
     fun generate(messages: JSONArray): String {
