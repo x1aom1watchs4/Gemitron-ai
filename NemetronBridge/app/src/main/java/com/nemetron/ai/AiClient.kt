@@ -49,8 +49,49 @@ class AiClient(private val store: SecureStore) {
     }
 
     fun generate(messages: JSONArray, provider: String, model: String): String {
-        if (provider == "mimo") return generateMiMo(messages, model)
-        return generate(messages)
+        return when (provider) {
+            "mimo" -> generateMiMo(messages, model)
+            "groq" -> generateGroq(messages, model)
+            else -> generate(messages)
+        }
+    }
+
+    fun testGroq() {
+        val history = JSONArray().put(JSONObject().put("role", "user").put("text", "Ответь одним словом: работает"))
+        generateGroq(history, "openai/gpt-oss-20b")
+    }
+
+    private fun generateGroq(messages: JSONArray, model: String): String {
+        val key = store.getGroqKey() ?: throw IOException("Добавьте Groq API Key в приложении на телефоне")
+        val chat = JSONArray().put(JSONObject().put("role", "system").put("content", "Ты Nemetron AI — краткий и полезный ассистент. Отвечай на русском, если пользователь пишет по-русски."))
+        for (i in 0 until messages.length()) {
+            val item = messages.getJSONObject(i)
+            val text = item.optString("text")
+            if (text.isNotBlank()) chat.put(JSONObject().put("role", if (item.optString("role") == "user") "user" else "assistant").put("content", text))
+        }
+        if (chat.length() <= 1) throw IOException("Вопрос пустой")
+        val body = JSONObject().put("model", model.ifBlank { "openai/gpt-oss-20b" }).put("messages", chat)
+            .put("max_tokens", 1024).put("temperature", 0.7).put("stream", false)
+        val req = Request.Builder().url("https://api.groq.com/openai/v1/chat/completions")
+            .header("Authorization", "Bearer $key").header("Content-Type", "application/json")
+            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+        http.newCall(req).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = runCatching { JSONObject(raw).optJSONObject("error")?.optString("message") }.getOrNull()
+                val reason = when (response.code) {
+                    401, 403 -> "Groq отклонил ключ или доступ (HTTP ${response.code})"
+                    404 -> "Модель Groq не найдена или больше не доступна (HTTP 404)"
+                    413, 429 -> "Превышен лимит Groq или размер запроса (HTTP ${response.code})"
+                    503 -> "Groq временно недоступен (HTTP 503)"
+                    else -> "Ошибка Groq API: HTTP ${response.code}"
+                }
+                throw IOException(if (!detail.isNullOrBlank()) "$reason: $detail" else reason)
+            }
+            val result = JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty().trim()
+            if (result.isBlank()) throw IOException("Groq не вернул текст ответа")
+            return result
+        }
     }
 
     fun testMiMo() {
