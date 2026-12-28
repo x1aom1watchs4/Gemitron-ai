@@ -1,0 +1,147 @@
+<template>
+  <div class="root">
+    <image class="full" src="/common/bg.png"></image>
+    <image class="splash" src="/common/flower.png" if="{{screen == 'splash'}}"></image>
+    <div class="full" if="{{screen == 'home'}}">
+      <image class="full" src="/common/home.png"></image>
+      <image class="flower" src="/common/flower.png"></image>
+      <text class="model">{{modelName}}</text>
+      <div class="zone chipz" onclick="nextModel"></div>
+      <div class="zone micz" onclick="voice"></div>
+      <div class="zone askz" onclick="openKb"></div>
+    </div>
+    <div class="full" if="{{screen == 'chat'}}">
+      <image class="spark" src="/common/spark.png"></image>
+      <list class="chat" id="chat">
+        <list-item type="{{$item.role}}" class="row" for="{{messages}}">
+          <image class="{{busy && !$item.text ? 'ava spin' : 'ava'}}" src="{{$item.role == 'user' ? '/common/user.png' : '/common/flower.png'}}"></image>
+          <div class="col">
+            <text class="name" if="{{$item.role == 'assistant'}}">{{$item.model}}</text>
+            <text class="{{$item.role}}">{{$item.text || '...'}}</text>
+          </div>
+        </list-item>
+      </list>
+      <image class="btn b1" src="/common/back.png" onclick="goHome"></image>
+      <image class="btn b2" src="/common/new.png" onclick="reset"></image>
+    </div>
+    <div class="full" if="{{screen == 'kb'}}">
+      <image class="full" src="/common/kb_{{layer}}.png"></image>
+      <text class="draft">{{shown}}</text>
+      <image class="send" src="/common/send.png" if="{{draft}}" onclick="enter"></image>
+      <div class="key" for="{{keys}}" style="left: {{$item.x}}px; top: {{$item.y}}px" onclick="tap($item.c)"></div>
+      <div class="zone shift" onclick="shift"></div>
+      <div class="zone space" onclick="space"></div>
+      <div class="zone del" onclick="erase"></div>
+    </div>
+  </div>
+</template>
+<script>
+import interconnect from '@system.interconnect'
+import storage from '@system.storage'
+import vibrator from '@system.vibrator'
+const X = [[45,86,128,170,212,254,297,339,381,425],[42,85,127,171,213,256,298,340,384,427],[53,101,147,193,238,282,328,372,417]]
+const Y = [153, 225, 298]
+const LAYERS = { ru: ['йцукенгшщз','фывапролдж','ячсмитьбю'], ex: ['1234567890','хъэё.,?!-:',';()"/+=%@'], en: ['qwertyuiop',"asdfghjkl'",'zxcvbnm,.'] }
+const NEXT = { ru: 'ex', ex: 'en', en: 'ru' }
+function keysOf(name) {
+  const keys = []
+  LAYERS[name].forEach((row, r) => row.split('').forEach((c, i) => keys.push({ c, x: X[r][i] - 21, y: Y[r] - 34 })))
+  return keys
+}
+export default {
+  private: { screen: 'splash', busy: false, messages: [], models: [], index: 0, modelName: 'Bridge offline', layer: 'ru', keys: keysOf('ru'), draft: '', shown: '' },
+  onInit() {
+    this.conn = interconnect.instance()
+    this.conn.onopen = () => this.send({ t: 'models' })
+    this.conn.onclose = this.conn.onerror = () => { this.busy = false; this.modelName = 'Bridge offline' }
+    this.conn.onmessage = (e) => this.receive(typeof e.data === 'string' ? JSON.parse(e.data) : e.data)
+    storage.get({ key: 'chat', success: (v) => { if (v) this.messages = JSON.parse(v) } })
+    storage.get({ key: 'model', success: (v) => { if (v) { this.model = JSON.parse(v); this.modelName = this.model.n } } })
+    setTimeout(() => { if (this.screen === 'splash') this.screen = 'home'; this.send({ t: 'models' }) }, 1600)
+  },
+  send(data) { this.conn.send({ data, fail: () => { this.busy = false; this.modelName = 'Bridge offline' } }) },
+  receive(m) {
+    if (m.t === 'models') {
+      this.models = m.list
+      const i = m.list.findIndex((x) => this.model && x.id === this.model.id)
+      this.pick(i < 0 ? 0 : i)
+    } else if (m.t === 'say') this.ask(m.s)
+    else if (m.id !== this.reqId) return
+    else if (m.t === 'delta') this.append(m.s)
+    else if (m.t === 'err') { this.append(m.s); this.finish() }
+    else if (m.t === 'done') this.finish()
+  },
+  pick(i) {
+    if (!this.models.length) return
+    this.index = i; this.model = this.models[i]; this.modelName = this.model.n
+    storage.set({ key: 'model', value: JSON.stringify(this.model) })
+  },
+  nextModel() { if (this.models.length) this.pick((this.index + 1) % this.models.length); else this.send({ t: 'models' }) },
+  voice() { vibrator.vibrate({ mode: 'short' }); this.send({ t: 'listen' }) },
+  openKb() { this.screen = 'kb' },
+  goHome() { this.screen = 'home' },
+  reset() { this.messages = []; this.busy = false; this.reqId = 0; this.save(); this.screen = 'home' },
+  type(text) { this.draft = text.slice(0, 200); this.shown = this.draft.slice(-18) },
+  tap(c) { this.type(this.draft + (this.draft ? c : c.toUpperCase())) },
+  shift() { this.layer = NEXT[this.layer]; this.keys = keysOf(this.layer) },
+  space() { this.type(this.draft + ' ') },
+  erase() { if (this.draft) this.type(this.draft.slice(0, -1)); else this.screen = 'home' },
+  enter() {
+    const text = this.draft.trim()
+    if (!text) return
+    if (this.ask(text)) this.type('')
+    else this.shown = this.busy ? 'Подождите' : 'Bridge offline'
+  },
+  ask(text) {
+    if (this.busy || !this.model) return false
+    vibrator.vibrate({ mode: 'short' })
+    this.busy = true; this.reqId = Date.now(); this.screen = 'chat'
+    const history = this.messages.concat({ role: 'user', text }).filter((x) => x.text).slice(-7)
+    this.messages = history.concat({ role: 'assistant', text: '', model: this.modelName })
+    this.send({ t: 'ask', id: this.reqId, provider: this.model.p, model: this.model.id, messages: history })
+    return true
+  },
+  append(s) {
+    const i = this.messages.length - 1
+    const last = this.messages[i]
+    this.messages.splice(i, 1, { role: 'assistant', model: last.model, text: last.text + s })
+    const list = this.$element('chat')
+    if (list) list.scrollTo({ index: i })
+  },
+  finish() { this.busy = false; this.save(); vibrator.vibrate({ mode: 'short' }) },
+  save() { storage.set({ key: 'chat', value: JSON.stringify(this.messages) }) }
+}
+</script>
+<style>
+@font-face { font-family: ru; src: url('/common/ru.ttf'); }
+text { font-family: ru; color: #0c1848; }
+.root { width: 466px; height: 466px; }
+.full { position: absolute; left: 0px; top: 0px; width: 466px; height: 466px; }
+.zone { position: absolute; border-radius: 30px; }
+.key { position: absolute; width: 42px; height: 68px; border-radius: 21px; }
+.zone:active, .key:active { background-color: rgba(60, 100, 255, 0.25); }
+.splash { position: absolute; left: 136px; top: 139px; width: 194px; height: 188px; animation-name: turn; animation-duration: 1600ms; }
+.flower { position: absolute; left: 141px; top: 93px; width: 194px; height: 188px; animation-name: turn; animation-duration: 24000ms; animation-iteration-count: infinite; animation-timing-function: linear; }
+.model { position: absolute; left: 168px; top: 46px; width: 148px; height: 32px; font-size: 19px; text-align: center; lines: 1; text-overflow: ellipsis; }
+.chipz { left: 126px; top: 36px; width: 224px; height: 52px; }
+.micz { left: 78px; top: 328px; width: 106px; height: 108px; }
+.askz { left: 184px; top: 328px; width: 205px; height: 108px; }
+.spark { position: absolute; left: 372px; top: 96px; width: 30px; height: 30px; }
+.chat { position: absolute; left: 60px; top: 70px; width: 350px; height: 310px; }
+.row { align-items: flex-start; padding: 8px 0px; }
+.ava { width: 46px; height: 46px; margin-right: 10px; }
+.spin { animation-name: turn; animation-duration: 1200ms; animation-iteration-count: infinite; animation-timing-function: linear; }
+.col { width: 290px; flex-direction: column; align-items: flex-start; }
+.name { font-size: 19px; color: #4a12e0; }
+.user { max-width: 290px; padding: 8px 20px; border-radius: 24px; background-color: rgba(255, 255, 255, 0.85); font-size: 23px; }
+.assistant { width: 290px; font-size: 23px; }
+.btn { position: absolute; top: 390px; width: 54px; height: 54px; }
+.b1 { left: 172px; }
+.b2 { left: 240px; }
+.draft { position: absolute; left: 73px; top: 80px; width: 320px; height: 34px; font-size: 25px; text-align: center; lines: 1; }
+.send { position: absolute; left: 207px; top: 22px; width: 52px; height: 52px; }
+.shift { left: 80px; top: 340px; width: 66px; height: 68px; }
+.space { left: 150px; top: 340px; width: 170px; height: 68px; }
+.del { left: 328px; top: 340px; width: 66px; height: 68px; }
+@keyframes turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+</style>
