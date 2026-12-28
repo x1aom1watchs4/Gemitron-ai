@@ -104,8 +104,8 @@ class MainActivity : ComponentActivity() {
                                     scope.launch {
                                         try {
                                             val history = JSONArray().put(JSONObject().put("role", "user").put("text", question))
-                                            withContext(Dispatchers.IO) {
-                                                ai.stream(history) { chunk -> scope.launch { answer += chunk } }
+                                            answer = withContext(Dispatchers.IO) {
+                                                ai.generate(history)
                                             }
                                         } catch (e: Exception) {
                                             answer = "Ошибка: ${e.message ?: "запрос не выполнен"}"
