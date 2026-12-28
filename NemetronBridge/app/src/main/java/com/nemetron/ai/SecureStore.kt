@@ -38,16 +38,6 @@ class SecureStore(context: Context) {
     }
 
     @Synchronized
-    fun putMiMoKey(value: String) {
-        require(value.isNotBlank()) { "MiMo API key is empty" }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val packed = cipher.iv + cipher.doFinal(value.trim().toByteArray(Charsets.UTF_8))
-        check(prefs.edit().putString("secret_mimo", Base64.encodeToString(packed, Base64.NO_WRAP)).commit()) {
-            "Не удалось сохранить MiMo ключ"
-        }
-    }
-
-    @Synchronized
     fun putGroqKey(value: String) {
         require(value.isNotBlank()) { "Groq API key is empty" }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
@@ -66,18 +56,6 @@ class SecureStore(context: Context) {
     }
 
     fun hasGroqKey(): Boolean = prefs.contains("secret_groq")
-
-    @Synchronized
-    fun getMiMoKey(): String? {
-        val encoded = prefs.getString("secret_mimo", null) ?: return null
-        val packed = Base64.decode(encoded, Base64.NO_WRAP)
-        require(packed.size > 12) { "Повреждённое хранилище MiMo ключа" }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, packed, 0, 12))
-        return String(cipher.doFinal(packed, 12, packed.size - 12), Charsets.UTF_8)
-    }
-
-    fun hasMiMoKey(): Boolean = prefs.contains("secret_mimo")
 
     @Synchronized
     fun getGeminiKey(): String? {
