@@ -30,7 +30,7 @@ jobs:
               raise SystemExit("nemetron-ai-bubbles.zip not found")
 
           assets = Path("NemetronWatch/src/common/bubbles")
-          reference = Path("NemetronWatch/design-reference")
+          reference = Path("docs/bubbles-design-reference")
           assets.mkdir(parents=True, exist_ok=True)
           reference.mkdir(parents=True, exist_ok=True)
 
@@ -40,9 +40,9 @@ jobs:
               "bg.png", "new.png", "user.png", "spark.png", "home.png",
           }
           reference_files = {
-              "NemetronWatch/src/pages/index/index.ux": "index.ux",
+              "NemetronWatch/src/pages/index/index.ux": "index.ux.txt",
               "NemetronWatch/src/manifest.json": "manifest.json",
-              "NemetronWatch/src/app.ux": "app.ux",
+              "NemetronWatch/src/app.ux": "app.ux.txt",
               "NemetronWatch/package.json": "package.json",
               "README.md": "README.md",
           }
@@ -74,7 +74,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add NemetronWatch/src/common/bubbles NemetronWatch/design-reference
+          git add -A NemetronWatch/src/common/bubbles NemetronWatch/design-reference docs/bubbles-design-reference
           if git diff --cached --quiet; then
             echo "No extracted files changed."
           else
