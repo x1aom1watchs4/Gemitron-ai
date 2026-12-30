@@ -1,6 +1,10 @@
 package com.nemetron.ai
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -22,11 +26,35 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val store = SecureStore(applicationContext)
         val ai = AiClient(store)
+        fun startBridge() {
+            if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                BridgeService.status.value = "Для фоновой связи разрешите доступ к ближайшим устройствам"
+                return
+            }
+            runCatching { BridgeService.start(this) }.onFailure {
+                BridgeService.status.value = "Не удалось запустить фоновый мост: " + (it.message ?: "ошибка Android")
+            }
+        }
+        val backgroundPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            startBridge()
+        }
+        fun enableBackground() {
+            val permissions = mutableListOf<String>()
+            if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+                permissions.add(Manifest.permission.BLUETOOTH_CONNECT)
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+            if (permissions.isEmpty()) startBridge() else backgroundPermissions.launch(permissions.toTypedArray())
+        }
         setContent {
             val scope = rememberCoroutineScope()
             val connectionText by BridgeService.status
+            val backgroundActive by BridgeService.active
             var geminiKey by remember { mutableStateOf("") }
             var groqKey by remember { mutableStateOf("") }
+            var deepSeekKey by remember { mutableStateOf("") }
+            var deepSeekStatus by remember { mutableStateOf(if (store.hasDeepSeekKey()) "DeepSeek API Key сохранён" else "DeepSeek ещё не настроен") }
+            var deepSeekBusy by remember { mutableStateOf(false) }
             var keyStatus by remember { mutableStateOf(if (store.hasGeminiKey()) "Gemini API Key сохранён на этом телефоне" else "Добавьте Gemini API Key") }
             var groqStatus by remember { mutableStateOf(if (store.hasGroqKey()) "Groq API Key сохранён на этом телефоне" else "Groq ещё не настроен") }
             var prompt by remember { mutableStateOf("") }
@@ -50,17 +78,23 @@ class MainActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text("Nemetron Bridge", style = MaterialTheme.typography.headlineMedium)
-                        Text("Телефон использует своё интернет-соединение и передаёт ответы Gemini и Groq на часы.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Телефон использует своё интернет-соединение и передаёт ответы Gemini, Groq и DeepSeek на часы.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Card {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Связь с Xiaomi Watch", style = MaterialTheme.typography.titleLarge)
                                 Text(connectionText)
-                                Button(elevation = tactileElevation, enabled = !connectionBusy, onClick = {
+                                Button(elevation = tactileElevation, enabled = !connectionBusy && !backgroundActive, onClick = {
                                     connectionBusy = true
-                                    BridgeService.start(this@MainActivity)
+                                    enableBackground()
                                     scope.launch { kotlinx.coroutines.delay(1800); connectionBusy = false }
                                 }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(if (connectionBusy) "Подключение…" else "Подключить часы")
+                                    Text(if (backgroundActive) "Фоновый режим включён" else if (connectionBusy) "Подключение…" else "Включить фоновый режим")
+                                }
+                                Text("Можно заблокировать телефон или свернуть Bridge. Bluetooth, Mi Fitness и интернет должны оставаться доступными.", style = MaterialTheme.typography.bodySmall)
+                                if (backgroundActive) {
+                                    OutlinedButton(onClick = { BridgeService.stop(this@MainActivity) }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Остановить фоновый режим")
+                                    }
                                 }
                                 OutlinedButton(elevation = tactileElevation, onClick = { BridgeService.ping() },
                                     modifier = Modifier.fillMaxWidth()) { Text("Проверить связь") }
@@ -70,7 +104,7 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Модель", style = MaterialTheme.typography.titleLarge)
                                 Text("Gemini 3.6 Flash", style = MaterialTheme.typography.headlineSmall)
-                                Text("Gemini и Groq. Выбор модели — нажатием на название модели на часах.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Gemini, Groq и DeepSeek. Выбор модели — нажатием на название модели на часах.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 OutlinedTextField(value = geminiKey, onValueChange = { geminiKey = it },
                                     label = { Text("Gemini API Key") },
                                     visualTransformation = PasswordVisualTransformation(), singleLine = true,
@@ -125,6 +159,40 @@ class MainActivity : ComponentActivity() {
                                     }, modifier = Modifier.weight(1f)) { Text("Проверить") }
                                 }
                                 Text(groqStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                HorizontalDivider()
+                                Text("DeepSeek Flash", style = MaterialTheme.typography.titleMedium)
+                                Text("Платный API: запросы расходуют баланс.", style = MaterialTheme.typography.bodySmall)
+                                OutlinedTextField(value = deepSeekKey, onValueChange = { deepSeekKey = it },
+                                    label = { Text("DeepSeek API Key") }, visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Button(elevation = tactileElevation, enabled = !deepSeekBusy && deepSeekKey.isNotBlank(), onClick = {
+                                    deepSeekBusy = true
+                                    scope.launch {
+                                        try {
+                                            val typed = deepSeekKey
+                                            withContext(Dispatchers.IO) { store.putDeepSeekKey(typed) }
+                                            deepSeekKey = ""
+                                            deepSeekStatus = "Ключ сохранён с шифрованием Android Keystore"
+                                        } catch (e: Exception) { deepSeekStatus = "Не удалось сохранить ключ" }
+                                        finally { deepSeekBusy = false }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Сохранить DeepSeek") }
+                                OutlinedButton(elevation = tactileElevation, enabled = !deepSeekBusy && (deepSeekKey.isNotBlank() || store.hasDeepSeekKey()), onClick = {
+                                    deepSeekBusy = true
+                                    scope.launch {
+                                        deepSeekStatus = "Проверяем баланс…"
+                                        try {
+                                            val typed = deepSeekKey
+                                            deepSeekStatus = withContext(Dispatchers.IO) {
+                                                if (typed.isNotBlank()) store.putDeepSeekKey(typed)
+                                                ai.testDeepSeek()
+                                            }
+                                            deepSeekKey = ""
+                                        } catch (e: Exception) { deepSeekStatus = e.message ?: "Ошибка DeepSeek" }
+                                        finally { deepSeekBusy = false }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Проверить ключ и баланс") }
+                                Text(deepSeekStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 HorizontalDivider()
                                 Text("Gemini 1.0", style = MaterialTheme.typography.titleMedium)
                                 Text("Пасхалка из старой эпохи Gemini. Эта версия API уже отключена, поэтому она не будет отправлять реальные запросы.",

@@ -58,6 +58,26 @@ class SecureStore(context: Context) {
     fun hasGroqKey(): Boolean = prefs.contains("secret_groq")
 
     @Synchronized
+    fun putDeepSeekKey(value: String) {
+        require(value.isNotBlank()) { "DeepSeek API key is empty" }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+        val packed = cipher.iv + cipher.doFinal(value.trim().toByteArray(Charsets.UTF_8))
+        check(prefs.edit().putString("secret_deepseek", Base64.encodeToString(packed, Base64.NO_WRAP)).commit()) { "Не удалось сохранить DeepSeek ключ" }
+    }
+
+    @Synchronized
+    fun getDeepSeekKey(): String? {
+        val encoded = prefs.getString("secret_deepseek", null) ?: return null
+        val packed = Base64.decode(encoded, Base64.NO_WRAP)
+        require(packed.size > 12) { "Повреждённое хранилище DeepSeek ключа" }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, packed, 0, 12))
+        return String(cipher.doFinal(packed, 12, packed.size - 12), Charsets.UTF_8)
+    }
+
+    fun hasDeepSeekKey(): Boolean = prefs.contains("secret_deepseek")
+
+    @Synchronized
     fun getGeminiKey(): String? {
         val encoded = prefs.getString("secret_gemini", null) ?: return null
         val packed = Base64.decode(encoded, Base64.NO_WRAP)

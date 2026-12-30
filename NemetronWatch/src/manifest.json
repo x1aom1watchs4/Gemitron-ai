@@ -1,8 +1,8 @@
 {
   "package": "com.nemetron.ai",
   "name": "Nemetron AI",
-  "versionName": "0.4.0",
-  "versionCode": 8,
+  "versionName": "0.5.2",
+  "versionCode": 11,
   "icon": "/common/logo.png",
   "minAPILevel": 1,
   "deviceTypeList": [
@@ -32,6 +32,6 @@
     }
   },
   "display": {
-    "backgroundColor": "#080B16"
+    "backgroundColor": "#0E0B14"
   }
 }
