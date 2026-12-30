@@ -231,7 +231,7 @@ export default {
     this.conn.onopen = () => this.send({ t: 'models' })
     this.conn.onclose = this.conn.onerror = () => {
       this.online = false
-      if (this.busy) this.fail('Связь прервалась. Проверьте Bridge на телефоне.')
+      if (this.busy) this.refresh() // Preserve partial answer and await retransmission.
     }
     this.conn.onmessage = (e) => {
       const m = decode(e)
@@ -258,6 +258,10 @@ export default {
       if (this.screen === 'chat' && this.turns.length) this.latest()
     } })
     this.send({ t: 'models' })
+  },
+
+  onShow() {
+    if (this.conn) this.send({ t: 'models' })
   },
 
   onDestroy() {
@@ -301,7 +305,7 @@ export default {
           this.completed = this.reqId
           this.finish()
         } else {
-          this.arm(15000)
+          this.arm(60000)
           this.refresh()
         }
         this.ack(m.i)
@@ -309,7 +313,7 @@ export default {
         // Legacy Bridge builds send delta + done without sequence numbers.
         if (m.t === 'delta' && m.s) {
           this.current.a += m.s
-          this.arm(15000)
+          this.arm(60000)
           this.refresh()
         } else if (m.t === 'err') this.fail(m.s || 'Ошибка ИИ')
         else if (m.t === 'done') this.finish()
@@ -440,7 +444,7 @@ export default {
     this.turns = this.turns.slice(-9).concat(this.current)
     this.latest()
     this.save()
-    this.arm(135000)
+    this.arm(175000)
     const messages = []
     this.turns.slice(-4, -1).forEach((t) => {
       if (!t.error && t.a) messages.push({ role: 'user', text: t.q }, { role: 'assistant', text: t.a.slice(0, 350) })
@@ -522,7 +526,7 @@ export default {
     const pending = this.busy && t && this.turns.length - 1 === this.index && !this.expanded
     this.canPrev = this.page > 0 || (!this.expanded && this.index > 0)
     this.canNext = this.page + 1 < this.pages || (!this.expanded && this.index + 1 < this.turns.length)
-    let label = this.expanded ? 'Вопрос' : pending ? (t.a ? 'Печатаю…' : 'Жду ответ') : t && t.error ? 'Ошибка' : 'Ответ'
+    let label = this.expanded ? 'Вопрос' : pending ? (!this.online ? 'Жду связь' : t.a ? 'Печатаю…' : 'Жду ответ') : t && t.error ? 'Ошибка' : 'Ответ'
     if (this.pages > 1) label += '  ' + (this.page + 1) + ' / ' + this.pages
     else if (!this.expanded && this.turns.length > 1) label += '  ' + (this.index + 1) + ' / ' + this.turns.length
     this.counter = t ? label : 'Новый чат'

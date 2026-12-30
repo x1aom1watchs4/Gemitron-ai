@@ -1,8 +1,8 @@
 {
   "package": "com.nemetron.ai",
   "name": "Nemetron AI",
-  "versionName": "0.5.1",
-  "versionCode": 10,
+  "versionName": "0.5.2",
+  "versionCode": 11,
   "icon": "/common/logo.png",
   "minAPILevel": 1,
   "deviceTypeList": [

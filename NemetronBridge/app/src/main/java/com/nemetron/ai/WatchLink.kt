@@ -3,6 +3,7 @@ package com.nemetron.ai
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -22,8 +23,9 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var nodeId: String? = null
-    private var reconnectEnabled = false
+    @Volatile private var reconnectEnabled = false
     private var connecting = false
+    private var checkingNodes = false
     private var answerJob: Job? = null
     private data class Receipt(val id: Long, val index: Int, val ack: CompletableDeferred<Unit>)
     @Volatile private var pendingReceipt: Receipt? = null
@@ -38,6 +40,39 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
     private val retry = object : Runnable {
         override fun run() { if (reconnectEnabled && nodeId == null && !connecting) findWatch() }
     }
+    private val monitor = object : Runnable {
+        override fun run() {
+            if (!reconnectEnabled) return
+            val id = nodeId
+            if (id == null) {
+                if (!connecting) findWatch()
+            } else if (!checkingNodes) {
+                checkingNodes = true
+                nodes.connectedNodes.addOnSuccessListener { list ->
+                    handler.post {
+                        checkingNodes = false
+                        if (reconnectEnabled && nodeId == id && list.none { it.id == id }) {
+                            lostConnection(id)
+                        }
+                    }
+                }.addOnFailureListener {
+                    handler.post {
+                        checkingNodes = false
+                        if (reconnectEnabled && nodeId == id) lostConnection(id)
+                    }
+                }
+            }
+            handler.postDelayed(this, 20000)
+        }
+    }
+
+    private fun lostConnection(id: String) {
+        if (!reconnectEnabled || nodeId != id) return
+        nodeId = null
+        runCatching { messages.removeListener(id) }
+        status("Связь прервалась. Переподключаю часы…")
+        scheduleRetry()
+    }
     private val listener = OnMessageReceivedListener { _, bytes ->
         runCatching {
             var message = JSONObject(String(bytes, Charsets.UTF_8))
@@ -49,7 +84,7 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
             }
             message
         }.onSuccess { message ->
-            handle(message)
+            handler.post { if (reconnectEnabled) handle(message) }
         }.onFailure {
             status("Ошибка чтения сообщения от часов: ${it.message ?: "неизвестный формат"}")
         }
@@ -58,22 +93,29 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
     fun connect() {
         reconnectEnabled = true
         handler.removeCallbacks(retry)
-        findWatch()
+        handler.removeCallbacks(monitor)
+        handler.post(monitor)
     }
     fun disconnect() {
         reconnectEnabled = false
-        answerJob?.cancel()
+        scope.cancel()
         handler.removeCallbacks(retry)
+        handler.removeCallbacks(monitor)
+        handler.removeCallbacks(pingTimeout)
         nodeId?.let { messages.removeListener(it) }
         nodeId = null
         status("Отключено")
     }
-    private fun scheduleRetry() { if (reconnectEnabled) handler.postDelayed(retry, 5000) }
+    private fun scheduleRetry() {
+        handler.removeCallbacks(retry)
+        if (reconnectEnabled) handler.postDelayed(retry, 5000)
+    }
 
     private fun findWatch() {
-        if (connecting || nodeId != null) return
+        if (!reconnectEnabled || connecting || nodeId != null) return
         connecting = true
         nodes.connectedNodes.addOnSuccessListener { list ->
+            if (!reconnectEnabled) { connecting = false; return@addOnSuccessListener }
             val id = list.firstOrNull()?.id
             if (id == null) {
                 connecting = false
@@ -82,7 +124,9 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
                 return@addOnSuccessListener
             }
             auth.requestPermission(id, Permission.DEVICE_MANAGER).addOnSuccessListener {
+                if (!reconnectEnabled) { connecting = false; return@addOnSuccessListener }
                 messages.addListener(id, listener).addOnSuccessListener {
+                    if (!reconnectEnabled) { messages.removeListener(id); connecting = false; return@addOnSuccessListener }
                     nodeId = id
                     connecting = false
                     status("Часы подключены — интернет идёт через телефон")
@@ -108,7 +152,11 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
         val id = nodeId
         if (id == null) { status("Сначала подключите часы через Mi Fitness"); return }
         messages.sendMessage(id, message.toString().toByteArray(Charsets.UTF_8))
-            .addOnFailureListener { status("Не удалось отправить ${message.optString("t")}: ${it.message ?: "ошибка канала"}") }
+            .addOnFailureListener {
+                handler.post {
+                    if (reconnectEnabled && nodeId == id) lostConnection(id)
+                }
+            }
     }
 
     fun ping() {
@@ -148,8 +196,8 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
             val receipt = Receipt(id, index, CompletableDeferred())
             pendingReceipt = receipt
             try {
-                for (attempt in 1..3) {
-                    send(packet)
+                for (attempt in 1..18) {
+                    if (nodeId != null) send(packet)
                     if (withTimeoutOrNull(2200L) { receipt.ack.await() } != null) break
                 }
                 if (!receipt.ack.isCompleted) return false
@@ -197,6 +245,10 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
                 val confirmed = message.optInt("protocol") == 2
                 answerJob?.cancel()
                 answerJob = scope.launch {
+                    val power = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+                    val wake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Nemetron:ActiveReply").apply { setReferenceCounted(false) }
+                    wake.acquire(240000L)
+                    try {
                     fun reply(type: String, text: String = "") {
                         send(JSONObject().put("t", type).put("id", requestId).put("s", text))
                     }
@@ -237,6 +289,9 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
                         }
                         reply("done")
                         status("Отправлено без подтверждения. Обновите Nemetron на часах.")
+                    }
+                    } finally {
+                        if (wake.isHeld) wake.release()
                     }
                 }
             }
