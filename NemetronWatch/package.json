@@ -1,1 +1,1 @@
-{"name":"nemetron-watch","version":"0.1.0","scripts":{"build":"aiot build","release":"aiot release"},"devDependencies":{"aiot-toolkit":"2.0.5"}}
+{"name":"nemetron-watch","version":"0.4.0","scripts":{"build":"aiot build","release":"aiot release"},"devDependencies":{"aiot-toolkit":"2.0.5"}}

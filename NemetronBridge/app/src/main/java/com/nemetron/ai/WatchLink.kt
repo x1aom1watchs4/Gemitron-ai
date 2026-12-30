@@ -21,10 +21,12 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
     private val messages = Wearable.getMessageApi(appContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val handler = Handler(Looper.getMainLooper())
-    private var nodeId: String? = null
+    @Volatile private var nodeId: String? = null
     private var reconnectEnabled = false
     private var connecting = false
     private var answerJob: Job? = null
+    private data class Receipt(val id: Long, val index: Int, val ack: CompletableDeferred<Unit>)
+    @Volatile private var pendingReceipt: Receipt? = null
     private var pendingPingId: Long? = null
     private val pingTimeout = Runnable {
         if (pendingPingId != null) {
@@ -36,7 +38,7 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
     private val retry = object : Runnable {
         override fun run() { if (reconnectEnabled && nodeId == null && !connecting) findWatch() }
     }
-    private val listener = OnMessageReceivedListener { fromNode, bytes ->
+    private val listener = OnMessageReceivedListener { _, bytes ->
         runCatching {
             var message = JSONObject(String(bytes, Charsets.UTF_8))
             // Some SDK builds wrap the interconnect payload in a "data" field.
@@ -47,7 +49,6 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
             }
             message
         }.onSuccess { message ->
-            status("Получено сообщение от часов: ${message.optString("t", "unknown")}")
             handle(message)
         }.onFailure {
             status("Ошибка чтения сообщения от часов: ${it.message ?: "неизвестный формат"}")
@@ -61,6 +62,7 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
     }
     fun disconnect() {
         reconnectEnabled = false
+        answerJob?.cancel()
         handler.removeCallbacks(retry)
         nodeId?.let { messages.removeListener(it) }
         nodeId = null
@@ -132,8 +134,42 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
         send(JSONObject().put("t", "theme").put("c", palette))
     }
 
+    // Only one packet is in flight. A lost receipt can safely replay the same index.
+    private suspend fun deliver(id: Long, text: String, error: Boolean): Boolean {
+        var offset = 0
+        var index = 0
+        while (offset < text.length) {
+            currentCoroutineContext().ensureActive()
+            var end = minOf(offset + 160, text.length)
+            if (end < text.length && text[end - 1].isHighSurrogate()) end--
+            val packet = JSONObject().put("t", "part").put("id", id).put("i", index)
+                .put("s", text.substring(offset, end)).put("last", end == text.length)
+                .put("error", error)
+            val receipt = Receipt(id, index, CompletableDeferred())
+            pendingReceipt = receipt
+            try {
+                for (attempt in 1..3) {
+                    send(packet)
+                    if (withTimeoutOrNull(2200L) { receipt.ack.await() } != null) break
+                }
+                if (!receipt.ack.isCompleted) return false
+            } finally {
+                if (pendingReceipt === receipt) pendingReceipt = null
+            }
+            offset = end
+            index++
+        }
+        return true
+    }
+
     private fun handle(message: JSONObject) {
         when (message.optString("t")) {
+            "ack" -> {
+                val receipt = pendingReceipt ?: return
+                if (receipt.id == message.optLong("id", -1L) && receipt.index == message.optInt("i", -1)) {
+                    receipt.ack.complete(Unit)
+                }
+            }
             "ping" -> send(JSONObject().put("t", "pong").put("id", message.optLong("id")).put("s", "Nemetron Bridge online"))
             "pong" -> {
                 val id = message.optLong("id", -1L)
@@ -157,34 +193,45 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
             "ask" -> {
                 val requestId = message.optLong("id", System.currentTimeMillis())
                 val history = message.optJSONArray("messages") ?: JSONArray()
-                status("Принят запрос от часов. Запрашиваю Gemini…")
+                val confirmed = message.optInt("protocol") == 2
                 answerJob?.cancel()
                 answerJob = scope.launch {
                     fun reply(type: String, text: String = "") {
                         send(JSONObject().put("t", type).put("id", requestId).put("s", text))
                     }
-                    try {
+                    reply("generating")
+                    val provider = message.optString("provider", "gemini")
+                    val model = message.optString("model", ai.defaultModel)
+                    status(if (provider == "groq") "Запрашиваю Groq…" else "Запрашиваю Gemini…")
+                    var failed = false
+                    val text = try {
                         if (history.length() == 0) throw IOException("Часы прислали пустой вопрос")
-                        reply("generating")
-                        val provider = message.optString("provider", "gemini")
-                        val model = message.optString("model", ai.defaultModel)
-                        status(if (provider == "groq") "Запрашиваю Groq…" else "Запрашиваю Gemini…")
-                        val answer = ai.generate(history, provider, model)
-                        status("ИИ ответила. Передаю текст на часы…")
-                        // Send short ordered-looking chunks for the watch typewriter UI.
-                        answer.chunked(48).forEach { chunk ->
+                        ai.generate(history, provider, model)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        failed = true
+                        error.message?.takeIf { it.isNotBlank() } ?: "Не удалось получить ответ ИИ"
+                    }
+                    ensureActive()
+                    status(if (failed) "Ошибка ИИ: $text" else "Передаю ответ на часы…")
+                    if (confirmed) {
+                        if (!deliver(requestId, text, failed)) {
+                            status("Часы не подтвердили приём. Откройте Nemetron и проверьте связь.")
+                        } else if (!failed) {
+                            status("Часы подтвердили получение ответа")
+                        }
+                    } else if (failed) {
+                        reply("err", text)
+                    } else {
+                        // Compatibility with the 0.3 watch client. It cannot confirm delivery.
+                        text.chunked(48).forEach { chunk ->
                             ensureActive()
                             reply("delta", chunk)
                             delay(90)
                         }
                         reply("done")
-                        status("Ответ ИИ передан на часы")
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        val reason = error.message ?: "Не удалось получить ответ ИИ"
-                        reply("err", reason)
-                        status("Ошибка ИИ: $reason")
+                        status("Отправлено без подтверждения. Обновите Nemetron на часах.")
                     }
                 }
             }
