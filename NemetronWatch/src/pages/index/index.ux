@@ -30,7 +30,7 @@
       <div class="prompt"></div>
       <text class="question" style="top: {{q2 ? 64 : 77}}px">{{q1}}</text>
       <text class="question second">{{q2}}</text>
-      <div class="zone prompt" onclick="toggleQuestion"></div>
+      <div class="prompt-hit" onclick="toggleQuestion"></div>
       <div class="answer-card"></div>
       <text class="answer-label">{{expanded ? 'Ваш вопрос' : 'Ответ ИИ'}}</text>
       <text class="line l1">{{line1}}</text>
@@ -588,7 +588,7 @@ text { position: absolute; font-family: ru; color: #F6F0FF; text-align: center; 
 .avatar { position: absolute; left: 101px; top: 34px; width: 27px; height: 27px; }
 .heading { left: 130px; top: 28px; width: 222px; height: 38px; font-size: 19px; color: #C6B4FF; }
 .prompt { position: absolute; left: 79px; top: 62px; width: 308px; height: 58px; background-color: #382750; border-radius: 24px; }
-.zone.prompt { background-color: rgba(0,0,0,0); }
+.prompt-hit { position: absolute; left: 79px; top: 62px; width: 308px; height: 58px; background-color: rgba(0,0,0,0); }
 .question { left: 96px; width: 274px; height: 28px; font-size: 22px; color: #F5EBFF; }
 .second { top: 90px; }
 .answer-card { position: absolute; left: 42px; top: 122px; width: 382px; height: 252px; border-radius: 35px; background-color: #242135; }
@@ -604,7 +604,7 @@ text { position: absolute; font-family: ru; color: #F6F0FF; text-align: center; 
 .l8 { top: 325px; }
 .scroll-track { position: absolute; left: 411px; top: 158px; width: 4px; height: 170px; background-color: #494258; border-radius: 2px; }
 .scroll-thumb { position: absolute; left: 410px; width: 6px; height: 38px; background-color: #C6B4FF; border-radius: 3px; }
-.pager { left: 134px; top: 349px; width: 198px; height: 27px; font-size: 18px; color: #C8BFDF; }
+.pager { left: 134px; top: 351px; width: 198px; height: 27px; font-size: 18px; color: #C8BFDF; }
 .arrow { top: 342px; width: 58px; height: 38px; color: #BDAAFF; font-size: 26px; font-weight: bold; }
 .left { left: 77px; }
 .right { left: 331px; }

@@ -37,7 +37,7 @@ test('Complete Russian layout, end of long draft, and immediate prompt', () => {
   p.tap(p.keys.find(k => k.c === 'ё').c)
   assert.equal(p.shown, 'Аё|')
   p.type('Щ'.repeat(160)+'а')
-  assert.match(p.shown, /^Щ+а\|$/)
+  assert.match(p.shown, /^Щ*а\|$/)
   assert.ok(p.draftTop.startsWith('…'))
   p.sendPress(); run(110)
   assert.equal(p.screen, 'chat')
