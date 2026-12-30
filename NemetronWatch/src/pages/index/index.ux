@@ -342,6 +342,7 @@ export default {
   reply() {
     this.feedback('reply', () => {
       if (this.expanded) this.toggleQuestion()
+      else if (this.busy && this.index === this.turns.length - 1) this.screen = 'home'
       else if (this.busy) this.latest()
       else if (this.turns[this.index] && this.turns[this.index].error) {
         this.type(this.turns[this.index].q)
@@ -457,7 +458,7 @@ export default {
     this.lines = wrap(body, 1290)
     this.pages = Math.max(1, Math.ceil(this.lines.length / 5))
     this.page = Math.min(this.page, this.pages - 1)
-    this.action = this.expanded ? 'К ответу' : this.busy ? 'К чату' : t && t.error ? 'Повтор' : 'Написать'
+    this.action = this.expanded ? 'К ответу' : this.busy ? (this.index === this.turns.length - 1 ? 'Домой' : 'К ответу') : t && t.error ? 'Повтор' : 'Написать'
     const animate = t && t === this.current && t.a && !t.error && !this.expanded &&
       this.screen === 'chat' && this.page === 0 && this.revealed < 160
     if (animate) this.reveal()
@@ -484,7 +485,7 @@ export default {
     const pending = this.busy && t && this.turns.length - 1 === this.index && !this.expanded
     this.canPrev = this.page > 0 || (!this.expanded && this.index > 0)
     this.canNext = this.page + 1 < this.pages || (!this.expanded && this.index + 1 < this.turns.length)
-    let label = this.expanded ? 'Вопрос' : pending ? 'Печатаю…' : t && t.error ? 'Ошибка' : 'Ответ'
+    let label = this.expanded ? 'Вопрос' : pending ? (t.a ? 'Печатаю…' : 'Жду ответ') : t && t.error ? 'Ошибка' : 'Ответ'
     if (this.pages > 1) label += '  ' + (this.page + 1) + ' / ' + this.pages
     else if (!this.expanded && this.turns.length > 1) label += '  ' + (this.index + 1) + ' / ' + this.turns.length
     this.counter = t ? label : 'Новый чат'
@@ -526,7 +527,7 @@ text { position: absolute; font-family: ru; color: #15235C; text-align: center; 
 @keyframes pulse { from { opacity: 1; transform: scale(0.94); } to { opacity: 0.1; transform: scale(1); } }
 .pick { left: 113px; top: 34px; width: 240px; height: 48px; }
 .dot { position: absolute; left: 128px; top: 52px; width: 12px; height: 12px; border-radius: 6px; }
-.model { left: 142px; top: 37px; width: 174px; height: 42px; font-size: 19px; }
+.model { left: 142px; top: 37px; width: 174px; height: 42px; font-size: 18px; }
 .flower { position: absolute; left: 162px; top: 95px; width: 142px; height: 138px; transform-origin: 71px 69px; animation-name: orbit; animation-duration: 14000ms; animation-iteration-count: infinite; animation-timing-function: linear; }
 @keyframes orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .title { left: 83px; top: 236px; width: 300px; height: 47px; font-size: 40px; font-weight: bold; }
