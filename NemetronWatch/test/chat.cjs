@@ -171,3 +171,20 @@ test('Large responses retain every character across eight-line pages and ACKs', 
   assert.equal(result.replace(/\s/g,''),answer.replace(/\s/g,''))
   assert.equal(p.scrollTop,290)
 })
+
+test('Bigger keyboard has all letters within the circular display and selects DeepSeek', () => {
+  const {p,run,sent} = create()
+  assert.equal(p.keys.length,33)
+  assert.equal(new Set(p.keys.map(k => k.c)).size,33)
+  assert.ok(p.keys.every(k => k.w >= 42))
+  assert.equal(new Set(p.keys.map(k => k.y)).size,4)
+  for(const k of p.keys) for(const x of [k.x,k.x+k.w]) for(const y of [k.y,k.y+44]) {
+    assert.ok((x-233)**2+(y-233)**2 <= 233**2, 'key outside display: '+k.c)
+  }
+  p.cycleModel(); run(110)
+  p.cycleModel(); run(110)
+  assert.equal(p.shortModel,'DeepSeek')
+  p.ask('Привет')
+  assert.equal(sent.at(-1).provider,'deepseek')
+  assert.equal(sent.at(-1).model,'deepseek-flash')
+})

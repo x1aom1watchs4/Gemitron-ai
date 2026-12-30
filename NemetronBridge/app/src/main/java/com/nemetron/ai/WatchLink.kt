@@ -184,6 +184,7 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
                 val list = JSONArray()
                     .put(JSONObject().put("p", "gemini").put("id", ai.defaultModel).put("n", "Gemini 3.6 Flash"))
                     .put(JSONObject().put("p", "groq").put("id", "openai/gpt-oss-20b").put("n", "Groq GPT OSS 20B"))
+                    .put(JSONObject().put("p", "deepseek").put("id", "deepseek-flash").put("n", "DeepSeek Flash"))
                 send(JSONObject().put("t", "models").put("list", list))
             }
             "say" -> message.optString("s").takeIf { it.isNotBlank() }?.let { question ->
@@ -202,7 +203,11 @@ class WatchLink(context: Context, private val ai: AiClient, private val status: 
                     reply("generating")
                     val provider = message.optString("provider", "gemini")
                     val model = message.optString("model", ai.defaultModel)
-                    status(if (provider == "groq") "Запрашиваю Groq…" else "Запрашиваю Gemini…")
+                    status(when (provider) {
+                        "groq" -> "Запрашиваю Groq…"
+                        "deepseek" -> "Запрашиваю DeepSeek…"
+                        else -> "Запрашиваю Gemini…"
+                    })
                     var failed = false
                     val text = try {
                         if (history.length() == 0) throw IOException("Часы прислали пустой вопрос")
