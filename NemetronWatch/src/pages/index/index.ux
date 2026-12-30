@@ -1,43 +1,58 @@
 <template>
-  <div class="root">
+  <div class="root" onswipe="swipe">
     <image class="full" src="/common/bubbles/bg.png"></image>
-
-    <image class="splash" src="/common/bubbles/flower.png" if="{{screen == 'splash'}}"></image>
-
     <div class="full" if="{{screen == 'home'}}">
-      <image class="full" src="/common/bubbles/home.png"></image>
+      <image class="full" src="/common/orbit.png"></image>
+      <div class="dot" style="background-color: {{online ? '#0AAA85' : '#8993BD'}}"></div>
+      <text class="model">{{modelName}}</text>
       <image class="flower" src="/common/bubbles/flower.png"></image>
-      <text class="model" style="color: {{c.primary}}" onclick="cycleModel">{{modelName}}</text>
-      
-      <div class="zone micz" onclick="quickPress"></div>
-      <div class="feedback mic-feedback" if="{{press == 'mic'}}"></div>
-      <div class="zone askz" onclick="askPress"></div>
-      <div class="feedback ask-feedback" if="{{press == 'ask'}}"></div>
+      <text class="title">Nemetron</text>
+      <text class="ask">{{busy ? 'К ответу' : 'Задать вопрос'}}</text>
+      <text class="idea">Идея</text>
+      <text class="history">Чат</text>
+      <div class="zone pick" onclick="cycleModel"></div>
+      <div class="zone compose" onclick="compose"></div>
+      <div class="zone surprise" onclick="quick"></div>
+      <div class="zone recent" onclick="recent"></div>
+      <div class="flash compose" if="{{press == 'write'}}"></div>
+      <div class="flash surprise" if="{{press == 'idea'}}"></div>
+      <div class="flash recent" if="{{press == 'chat'}}"></div>
+      <div class="flash pick" if="{{press == 'model'}}"></div>
     </div>
 
     <div class="full" if="{{screen == 'chat'}}">
-      <image class="spark" src="/common/bubbles/spark.png"></image>
-      <list class="chat" id="chat">
-        <list-item type="{{$item.role}}" class="row" for="{{messages}}">
-          <image class="{{busy && !$item.text ? 'ava spin' : 'ava'}}" src="{{$item.role == 'user' ? '/common/bubbles/user.png' : '/common/bubbles/flower.png'}}"></image>
-          <div class="col">
-            <text class="name" if="{{$item.role == 'assistant'}}" style="color: {{c.primary}}">{{$item.model || modelName}}</text>
-            <text class="{{$item.role}}" style="color: {{$item.role == 'user' ? c.onPrimaryContainer : c.onSurface}}; background-color: {{$item.role == 'user' ? c.primaryContainer : c.surface}}">{{$item.text || ($item.role == 'assistant' ? 'Думаю…' : '')}}</text>
-          </div>
-        </list-item>
-      </list>
-      <image class="btn b1 {{press == 'back' ? 'pressed' : ''}}" src="/common/bubbles/back.png" onclick="backPress"></image>
-      <image class="btn b2 {{press == 'new' ? 'pressed' : ''}}" src="/common/bubbles/new.png" onclick="newPress"></image>
+      <image class="full" src="/common/dialog.png"></image>
+      <image class="avatar" src="/common/bubbles/flower.png"></image>
+      <text class="heading">{{heading}}</text>
+      <text class="question" style="top: {{q2 ? 86 : 100}}px">{{q1}}</text>
+      <text class="question second">{{q2}}</text>
+      <div class="zone prompt" onclick="toggleQuestion"></div>
+      <text class="line first">{{line1}}</text>
+      <text class="line l2">{{line2}}</text>
+      <text class="line l3">{{line3}}</text>
+      <text class="line l4">{{line4}}</text>
+      <text class="line l5">{{line5}}</text>
+      <text class="pager">{{counter}}</text>
+      <text class="arrow left" if="{{canPrev}}" onclick="prev">&lt;</text>
+      <text class="arrow right" if="{{canNext}}" onclick="next">&gt;</text>
+      <div class="zone back" onclick="back"></div>
+      <text class="reply" onclick="reply">{{action}}</text>
+      <div class="zone plus" onclick="newChat"></div>
+      <div class="flash back" if="{{press == 'back'}}"></div>
+      <div class="flash reply" if="{{press == 'reply'}}"></div>
+      <div class="flash plus" if="{{press == 'new'}}"></div>
     </div>
 
     <div class="full" if="{{screen == 'kb'}}">
       <image class="full" src="/common/bubbles/kb_{{layer}}.png"></image>
-      <text class="draft" style="color: {{c.onSurface}}">{{draft || 'Введите вопрос'}}</text>
-      <image class="send {{press == 'send' ? 'pressed' : ''}}" src="/common/bubbles/send.png" if="{{draft}}" onclick="sendPress"></image>
+      <text class="draft">{{shown}}</text>
+      <image class="send" src="/common/bubbles/send.png" if="{{ready}}" onclick="sendPress"></image>
+      <text class="cancel" if="{{!ready}}" onclick="closeKb">Назад</text>
       <div class="key" for="{{keys}}" style="left: {{$item.x}}px; top: {{$item.y}}px" onclick="tap($item.c)"></div>
       <div class="zone shift" onclick="shift"></div>
       <div class="zone space" onclick="space"></div>
       <div class="zone del" onclick="erase"></div>
+      <div class="flash send" if="{{press == 'send'}}"></div>
     </div>
   </div>
 </template>
@@ -63,307 +78,488 @@ const IDEAS = [
 ]
 function keysOf(name) {
   const keys = []
-  LAYERS[name].forEach((row, r) => row.split('').forEach((c, i) => keys.push({ c, x: X[r][i] - 21, y: Y[r] - 34 })))
+  LAYERS[name].forEach((row, r) => row.split('').forEach((c, i) => keys.push({ c, x: X[r][i] - 20, y: Y[r] - 33 })))
   return keys
 }
 
+// Display only characters present in the bundled font. Keep the original API text in history.
+function display(text) {
+  return String(text || '').replace(/\r/g, '').replace(/\t/g, ' ')
+    .replace(/[\u200b-\u200f\ufe0f\u0301]/g, '').replace(/\u00a0/g, ' ')
+    .replace(/→/g, '->').replace(/−/g, '-').replace(/≈/g, '~')
+    .replace(/[^\n -~\u00a0-\u00ff\u0400-\u045f\u2013-\u2022\u2026\u2116]+/g, ' ')
+    .replace(/ +/g, ' ').trim()
+}
+
+// Approximate advance widths, rounded up to 1/100 em, for ru.ttf at any size.
+const ADVANCE = {
+  24: "'",
+  28: " ,./I\\ijl| ¦ÌÍÎÏìíîïІЇіј‘’‚‛",
+  29: "ї",
+  34: "!()-:;[]`ft¡¨­²³´·¸¹",
+  36: "•",
+  37: "º",
+  38: "ª",
+  39: "*r{}",
+  40: "°",
+  42: "гѓ",
+  48: "\"",
+  49: "т",
+  50: "zз‖“”„‟",
+  51: "кќ",
+  55: "±÷",
+  56: "#$0123456789J_aceksvxy¢£¤¥§«¯¶»àáâãäåçèéêëýÿЈаесухэѐёєѕў–‗†‡",
+  57: "ЃГ",
+  58: "µ",
+  59: "+<=>^~¬×чя",
+  61: "нпџ",
+  62: "?FLTZbdghnopqu¿ßðñòóôõöøùúûüþЌКТбвийорцьђћѝ",
+  63: "ЎЗУ",
+  64: "дл",
+  67: "EPSVXYÈÉÊËÝÞЀЁЅЕРХ",
+  71: "ЛЧж",
+  72: "ЄЍЏБДИЙПЬЭЯ",
+  73: "&ABCDHKNRUÀÁÂÃÄÅÇÐÑÙÚÛÜАВНСъ",
+  74: "©®Цм",
+  78: "GOQwÒÓÔÕÖØО",
+  84: "M¼½¾Мш",
+  85: "щ",
+  86: "Фыю",
+  87: "Ъ",
+  88: "Ћф",
+  89: "%mæЂ",
+  91: "Жњ",
+  95: "W",
+  97: "љ",
+  98: "@Ы",
+  100: "Æ—―…",
+  101: "Ш",
+  102: "Щ",
+  104: "Ю",
+  107: "Њ",
+  110: "Љ",
+  112: "№"
+}
+const widths = {}
+Object.keys(ADVANCE).forEach((w) => {
+  ADVANCE[w].split('').forEach((ch) => { widths[ch] = Number(w) })
+})
+
+function wrap(text, limit) {
+  const lines = []
+  let line = ''
+  let width = 0
+  let split = -1
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    const advance = widths[ch] || 105
+    if (ch === '\n' || width + advance > limit) {
+      if (ch !== '\n' && ch !== ' ' && split >= 0) {
+        i -= line.length - split
+        line = line.slice(0, split)
+      } else if (ch !== '\n' && ch !== ' ') i--
+      if (line.trim()) lines.push(line.trim())
+      line = ''
+      width = 0
+      split = -1
+    } else {
+      if (ch === ' ') split = line.length
+      line += ch
+      width += advance
+    }
+  }
+  if (line.trim()) lines.push(line.trim())
+  return lines
+}
+
+function decode(value) {
+  try {
+    let packet = value
+    for (let i = 0; i < 6; i++) {
+      if (typeof packet === 'string') packet = JSON.parse(packet)
+      else if (packet && packet.data !== undefined && !packet.t) packet = packet.data
+      else break
+    }
+    return packet
+  } catch (e) { return null }
+}
+
+const MODELS = [
+  { p: 'gemini', id: 'gemini-3.6-flash', n: 'Gemini 3.6 Flash' },
+  { p: 'groq', id: 'openai/gpt-oss-20b', n: 'Groq GPT OSS 20B' }
+]
+
 export default {
   private: {
-    screen: 'splash',
-    busy: false,
-    press: '',
-    online: false,
-    messages: [],
-    models: [],
-    index: 0,
-    modelName: 'Gemini 3.6 Flash',
-    layer: 'ru',
-    keys: keysOf('ru'),
-    draft: '',
-    shown: '',
-    turn: 0,
-    c: {
-      surface: '#F4F1FA',
-      onSurface: '#172044',
-      primary: '#5637C8',
-      primaryContainer: '#DCD5FF',
-      onPrimaryContainer: '#25145F',
-      secondaryContainer: '#E8E2F4'
-    }
+    screen: 'home', press: '', online: false, busy: false,
+    modelName: MODELS[0].n, layer: 'ru', keys: keysOf('ru'),
+    draft: '', shown: 'Введите вопрос', ready: false,
+    heading: '', q1: '', q2: '', line1: '', line2: '', line3: '', line4: '', line5: '',
+    counter: '', action: '', canNext: false, canPrev: false
   },
 
   onInit() {
+    this.models = MODELS
+    this.model = MODELS[0]
+    this.turns = []
+    this.ideaIndex = 0
+    this.reqId = 0
+    this.completed = 0
+    this.index = 0
+    this.page = 0
     this.conn = interconnect.instance()
-    this.conn.onopen = () => {
-      this.online = true
-      this.send({ t: 'models' })
-    }
+    this.conn.onopen = () => this.send({ t: 'models' })
     this.conn.onclose = this.conn.onerror = () => {
       this.online = false
-      this.busy = false
-      this.modelName = 'Bridge offline'
+      if (this.busy) this.fail('Связь прервалась. Проверьте Bridge на телефоне.')
     }
     this.conn.onmessage = (e) => {
-      const payload = e && e.data !== undefined ? e.data : e
-      const parsed = typeof payload === 'string' ? JSON.parse(payload) : payload
-      let data = parsed && parsed.data !== undefined
-        ? (typeof parsed.data === 'string' ? JSON.parse(parsed.data) : parsed.data)
-        : parsed
-      if (data && data.data !== undefined) {
-        data = typeof data.data === 'string' ? JSON.parse(data.data) : data.data
+      const m = decode(e)
+      if (m && m.t) {
+        this.online = true
+        this.receive(m)
       }
-      this.receive(data)
     }
-
-    storage.get({ key: 'theme', success: (v) => { if (v) this.c = JSON.parse(v) } })
-    storage.get({ key: 'chat', success: (v) => { if (v) this.messages = JSON.parse(v) } })
-    storage.get({ key: 'model', success: (v) => {
-      if (v) {
-        this.model = JSON.parse(v)
-        this.modelName = this.model.n
-      }
+    storage.get({ key: 'model', success: (value) => {
+      const saved = decode(value)
+      if (saved && !this.choseModel) this.select(saved)
     } })
+    storage.get({ key: 'chat', success: (value) => {
+      const rows = decode(value)
+      if (!Array.isArray(rows) || this.reqId || this.turns.length) return
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i]
+        if (!row || row.role !== 'user' || !row.text) continue
+        const a = rows[i+1] && rows[i+1].role === 'assistant' ? rows[i+1] : {}
+        const missing = !a.text || a.text === 'Думаю…'
+        this.turns.push({ q: row.text, a: missing ? 'Ответ не получен.' : a.text,
+          model: a.model || 'Nemetron', error: missing || !!a.error })
+      }
+      if (this.screen === 'chat' && this.turns.length) this.latest()
+    } })
+    this.send({ t: 'models' })
+  },
 
-    setTimeout(() => {
-      if (this.screen === 'splash') this.screen = 'home'
-      this.send({ t: 'models' })
-    }, 1600)
+  onDestroy() {
+    clearTimeout(this.replyTimer)
+    clearTimeout(this.pressTimer)
+    clearTimeout(this.printTimer)
+    this.conn.onopen = this.conn.onclose = this.conn.onerror = this.conn.onmessage = null
   },
 
   send(data) {
-    this.conn.send({
-      data,
-      success: () => { this.online = true },
-      fail: (error) => {
-        this.online = false
-        if (data.t === 'ask' && data.id === this.reqId) {
-          this.append('⚠ Не удалось отправить запрос телефону: ' + ((error && error.data) || 'нет связи с Bridge'))
-          this.finish()
-        } else if (!this.model) {
-          this.modelName = 'Bridge offline'
-        }
+    const fail = () => {
+      this.online = false
+      if (data.t === 'ask' && this.busy && data.id === this.reqId) {
+        this.fail('Не удалось отправить вопрос. Откройте Bridge на телефоне.')
       }
-    })
+    }
+    try { this.conn.send({ data, fail }) } catch (e) { fail() }
   },
 
   receive(m) {
-    if (m.t === 'theme') {
-      this.c = m.c
-      storage.set({ key: 'theme', value: JSON.stringify(m.c) })
-    } else if (m.t === 'models') {
-      this.models = m.list || []
-      const i = this.models.findIndex((x) => this.model && x.id === this.model.id && x.p === this.model.p)
-      this.pick(i < 0 ? 0 : i)
+    if (m.t === 'models' && Array.isArray(m.list) && m.list.length) {
+      this.models = m.list
+      this.select(this.model)
     } else if (m.t === 'ping') {
       this.send({ t: 'pong', id: m.id, s: 'Nemetron Watch online' })
     } else if (m.t === 'say') {
       this.ask(m.s)
-    } else if (m.id !== this.reqId) {
-      return
-    } else if (m.t === 'generating') {
-      this.busy = true
-      const i = this.messages.length - 1
-      if (i >= 0 && this.messages[i].role === 'assistant') {
-        const updated = this.messages.slice()
-        updated[i] = { role: 'assistant', model: this.messages[i].model || this.modelName, text: 'Думаю…' }
-        this.messages = updated
+    } else if (this.reqId && String(m.id) === String(this.reqId)) {
+      if (m.t === 'part') {
+        // A retransmitted final packet must still be acknowledged after finish().
+        if (m.i < this.expected && (this.busy || this.completed === this.reqId)) {
+          this.ack(m.i)
+          return
+        }
+        if (!this.busy || m.i !== this.expected || typeof m.s !== 'string') return
+        this.expected++
+        this.current.a += m.s
+        this.current.error = !!m.error
+        if (m.last) {
+          this.completed = this.reqId
+          this.finish()
+        } else {
+          this.arm(15000)
+          this.refresh()
+        }
+        this.ack(m.i)
+      } else if (this.busy && !this.expected) {
+        // Legacy Bridge builds send delta + done without sequence numbers.
+        if (m.t === 'delta' && m.s) {
+          this.current.a += m.s
+          this.arm(15000)
+          this.refresh()
+        } else if (m.t === 'err') this.fail(m.s || 'Ошибка ИИ')
+        else if (m.t === 'done') this.finish()
       }
-    } else if (m.t === 'delta') {
-      this.append(m.s)
-    } else if (m.t === 'err') {
-      this.append('⚠ ' + m.s)
-      this.finish()
-    } else if (m.t === 'done') {
-      this.finish()
     }
   },
 
-  pick(i) {
-    if (!this.models.length) {
-      if (!this.model) this.modelName = 'Нет модели'
-      return
-    }
-    this.index = i
-    this.model = this.models[i] || this.models[0]
+  ack(i) { this.send({ t: 'ack', id: this.reqId, i }) },
+
+  select(model) {
+    this.model = this.models.find((m) => m.id === model.id && m.p === model.p) || this.models[0]
     this.modelName = this.model.n
-    storage.set({ key: 'model', value: JSON.stringify(this.model) })
   },
-
-  nextModel() { this.send({ t: 'models' }) },
 
   cycleModel() {
-    if (!this.models.length) return
-    this.feedback('model', function () {
-      const current = this.models.findIndex((x) => this.model && x.id === this.model.id && x.p === this.model.p)
-      this.pick((current + 1) % this.models.length)
+    this.feedback('model', () => {
+      this.choseModel = true
+      this.select(this.models[(this.models.indexOf(this.model) + 1) % this.models.length])
+      storage.set({ key: 'model', value: JSON.stringify(this.model) })
     })
   },
 
-  sendPress() { this.feedback('send', this.enter) },
-
-  openKb() {
-    this.screen = 'kb'
-    this.type(this.draft)
-  },
-
-  goHome() {
-    this.screen = 'home'
-  },
-
-  quick() {
-    this.ask(IDEAS[this.turn++ % IDEAS.length])
-  },
-
   feedback(name, action) {
+    if (this.press) return
     this.press = name
-    vibrator.vibrate({ mode: 'short' })
-    setTimeout(() => {
+    this.pressTimer = setTimeout(() => {
       this.press = ''
       action.call(this)
-    }, 210)
+    }, 110)
+    vibrator.vibrate({ mode: 'short' })
   },
 
-  quickPress() { this.feedback('mic', this.quick) },
-  askPress() { this.feedback('ask', this.openKb) },
-  backPress() { this.feedback('back', this.goHome) },
-  newPress() { this.feedback('new', this.reset) },
-
-  reset() {
-    this.messages = []
-    this.busy = false
-    this.reqId = 0
-    this.save()
-    this.screen = 'home'
+  compose() { this.feedback('write', () => this.busy ? this.latest() : this.openKb()) },
+  recent() { this.feedback('chat', this.latest) },
+  quick() {
+    this.feedback('idea', () => {
+      if (this.busy) this.latest()
+      else this.ask(IDEAS[this.ideaIndex++ % IDEAS.length])
+    })
+  },
+  latest() {
+    this.screen = 'chat'
+    this.showTurn(Math.max(0, this.turns.length - 1))
+  },
+  back() {
+    this.feedback('back', () => {
+      if (this.expanded) this.toggleQuestion()
+      else this.screen = 'home'
+    })
+  },
+  reply() {
+    this.feedback('reply', () => {
+      if (this.expanded) this.toggleQuestion()
+      else if (this.busy && this.index === this.turns.length - 1) this.screen = 'home'
+      else if (this.busy) this.latest()
+      else if (this.turns[this.index] && this.turns[this.index].error) {
+        this.type(this.turns[this.index].q)
+        this.openKb()
+      } else this.openKb()
+    })
+  },
+  newChat() {
+    this.feedback('new', () => {
+      if (this.busy) return this.latest()
+      this.openKb()
+      this.fresh = true
+      this.type('')
+    })
   },
 
+  openKb() {
+    this.previous = this.screen
+    this.screen = 'kb'
+    this.fresh = false
+    this.type(this.draft)
+  },
+  closeKb() { this.screen = this.previous || 'home' },
   type(text) {
     this.draft = text.slice(0, 200)
-    this.shown = this.draft ? this.draft.slice(-18) + '|' : ''
+    this.ready = !!this.draft.trim()
+    let width = 0
+    let i = this.draft.length
+    while (i && (width += widths[this.draft[i-1]] || 105) <= 1150) i--
+    this.shown = this.draft ? (i ? '…' : '') + this.draft.slice(i) + '|' : 'Введите вопрос'
   },
-
-  tap(c) {
-    if (!c) return
-    this.type(this.draft + (this.draft ? c : c.toUpperCase()))
-  },
-
+  tap(c) { if (c) this.type(this.draft + (this.draft ? c : c.toUpperCase())) },
   shift() {
     this.layer = NEXT[this.layer]
     this.keys = keysOf(this.layer)
   },
-
-  space() {
-    this.type(this.draft + ' ')
-  },
-
+  space() { if (this.draft) this.type(this.draft + ' ') },
   erase() {
     if (this.draft) this.type(this.draft.slice(0, -1))
-    else this.screen = 'home'
+    else this.closeKb()
   },
-
-  enter() {
-    const text = this.draft.trim()
-    if (!text) return
-    if (this.busy) {
-      this.shown = 'Подождите ответа'
-      return
-    }
-    if (this.ask(text)) this.type('')
-  },
-
-  ask(text) {
-    if (this.busy || !text) return false
-    vibrator.vibrate({ mode: 'short' })
-    this.busy = true
-    this.reqId = Date.now()
-    const activeRequestId = this.reqId
-    if (this.replyTimer) clearTimeout(this.replyTimer)
-    this.replyTimer = setTimeout(() => {
-      if (this.busy && this.reqId === activeRequestId) {
-        this.append('⚠ Телефон не прислал ответ вовремя. Проверьте связь с Bridge.')
-        this.finish()
-      }
-    }, 95000)
-    this.messages = this.messages.concat({ role: 'user', text }).slice(-19)
-    const history = this.messages.slice(-7).filter((x) => x.text)
-    this.messages = this.messages.concat({ role: 'assistant', text: '', model: this.modelName })
-    this.screen = 'chat'
-    this.save()
-    this.send({
-      t: 'ask',
-      id: this.reqId,
-      provider: this.model ? this.model.p : 'gemini',
-      model: this.model ? this.model.id : 'gemini-3.6-flash',
-      messages: history
+  sendPress() {
+    this.feedback('send', () => {
+      if (this.ask(this.draft.trim(), this.fresh)) this.type('')
     })
+  },
+
+  ask(text, fresh) {
+    if (this.busy || !text) return false
+    this.busy = true
+    this.revealed = 0
+    this.expected = 0
+    this.completed = 0
+    // Keep numeric IDs within signed 32-bit range across XMS implementations.
+    this.reqId = Math.max(this.reqId + 1, Date.now() % 2000000000)
+    this.current = { q: text, a: '', model: this.modelName, error: false }
+    if (fresh) this.turns = []
+    this.turns = this.turns.slice(-9).concat(this.current)
+    this.latest()
+    this.save()
+    this.arm(95000)
+    const messages = []
+    this.turns.slice(-4, -1).forEach((t) => {
+      if (!t.error && t.a) messages.push({ role: 'user', text: t.q }, { role: 'assistant', text: t.a.slice(0, 350) })
+    })
+    messages.push({ role: 'user', text })
+    this.send({ t: 'ask', protocol: 2, id: this.reqId, provider: this.model.p, model: this.model.id, messages })
     return true
   },
-
-  append(s) {
-    const i = this.messages.length - 1
-    const last = this.messages[i]
-    if (!last || last.role !== 'assistant') return
-    const next = this.messages.slice()
-    next[i] = {
-      role: 'assistant',
-      model: last.model || this.modelName,
-      text: (last.text === 'Думаю…' ? '' : last.text) + s
-    }
-    this.messages = next
-    const list = this.$element('chat')
-    if (list) list.scrollTo({ index: i })
+  arm(ms) {
+    clearTimeout(this.replyTimer)
+    this.replyTimer = setTimeout(() => {
+      if (this.busy) this.fail('Время ожидания истекло. Проверьте связь с телефоном.')
+    }, ms)
   },
-
+  fail(reason) {
+    this.current.error = true
+    this.current.a = this.current.a ? this.current.a + '\n' + reason : reason
+    this.finish()
+  },
   finish() {
-    this.busy = false
-    if (this.replyTimer) {
-      clearTimeout(this.replyTimer)
-      this.replyTimer = null
+    clearTimeout(this.replyTimer)
+    if (!display(this.current.a)) {
+      this.current.a = 'Нет доступного текста ответа. Попробуйте ещё раз.'
+      this.current.error = true
     }
+    this.busy = false
+    this.refresh()
     this.save()
-    vibrator.vibrate({ mode: 'short' })
+  },
+  save() {
+    const rows = []
+    this.turns.forEach((t) => rows.push({ role: 'user', text: t.q },
+      { role: 'assistant', model: t.model, text: t.a, error: t.error }))
+    storage.set({ key: 'chat', value: JSON.stringify(rows) })
   },
 
-  save() {
-    storage.set({ key: 'chat', value: JSON.stringify(this.messages) })
+  showTurn(index) {
+    this.index = index
+    this.expanded = false
+    this.page = 0
+    this.refresh()
+  },
+  refresh() {
+    const t = this.turns[this.index]
+    this.heading = t ? t.model : 'Nemetron'
+    const question = wrap(display(t ? t.q : 'Ваш первый вопрос'), 1080)
+    this.q1 = question[0] || 'Вопрос'
+    this.q2 = question.length > 2 ? question[1].slice(0, -2) + '…' : (question[1] || '')
+    this.longQuestion = question.length > 2
+    let body = t ? display(this.expanded ? t.q : t.a) : 'Нажмите «Написать», чтобы начать диалог.'
+    if (!body) body = this.busy ? 'Думаю…' : 'Ответ не получен.'
+    this.lines = wrap(body, 1290)
+    this.pages = Math.max(1, Math.ceil(this.lines.length / 5))
+    this.page = Math.min(this.page, this.pages - 1)
+    this.action = this.expanded ? 'К ответу' : this.busy ? (this.index === this.turns.length - 1 ? 'Домой' : 'К ответу') : t && t.error ? 'Повтор' : 'Написать'
+    const animate = t && t === this.current && t.a && !t.error && !this.expanded &&
+      this.screen === 'chat' && this.page === 0 && this.revealed < 160
+    if (animate) this.reveal()
+    else this.paint()
+  },
+  reveal() {
+    clearTimeout(this.printTimer)
+    this.revealed += 6
+    this.paint(this.revealed)
+    if (this.lines.slice(0, 5).join('').length > this.revealed) {
+      this.printTimer = setTimeout(() => this.reveal(), 45)
+    }
+  },
+  paint(limit) {
+    clearTimeout(this.printTimer)
+    const line = (i) => {
+      const row = this.lines[this.page * 5 + i] || ''
+      if (limit === undefined) return row
+      const visible = row.slice(0, Math.max(0, limit))
+      limit -= row.length
+      return visible
+    }
+    const t = this.turns[this.index]
+    const pending = this.busy && t && this.turns.length - 1 === this.index && !this.expanded
+    this.canPrev = this.page > 0 || (!this.expanded && this.index > 0)
+    this.canNext = this.page + 1 < this.pages || (!this.expanded && this.index + 1 < this.turns.length)
+    let label = this.expanded ? 'Вопрос' : pending ? (t.a ? 'Печатаю…' : 'Жду ответ') : t && t.error ? 'Ошибка' : 'Ответ'
+    if (this.pages > 1) label += '  ' + (this.page + 1) + ' / ' + this.pages
+    else if (!this.expanded && this.turns.length > 1) label += '  ' + (this.index + 1) + ' / ' + this.turns.length
+    this.counter = t ? label : 'Новый чат'
+    this.line1 = line(0)
+    this.line2 = line(1)
+    this.line3 = line(2)
+    this.line4 = line(3)
+    this.line5 = line(4)
+  },
+  toggleQuestion() {
+    if (!this.longQuestion) return
+    this.expanded = !this.expanded
+    this.page = 0
+    this.refresh()
+  },
+  prev() {
+    if (this.page > 0) { this.page--; this.paint() }
+    else if (this.canPrev) this.showTurn(this.index - 1)
+  },
+  next() {
+    if (this.page + 1 < this.pages) { this.page++; this.paint() }
+    else if (this.canNext) this.showTurn(this.index + 1)
+  },
+  swipe(e) {
+    if (this.screen !== 'chat') return
+    if (e.direction === 'up' || e.direction === 'left') this.next()
+    else if (e.direction === 'down' || e.direction === 'right') this.prev()
   }
 }
 </script>
 
 <style>
 @font-face { font-family: ru; src: url('/common/bubbles/ru.ttf'); }
-text { font-family: ru; }
-.root { width: 466px; height: 466px; }
+text { position: absolute; font-family: ru; color: #15235C; text-align: center; lines: 1; }
+.root { width: 466px; height: 466px; background-color: #C4D0FF; }
 .full { position: absolute; left: 0px; top: 0px; width: 466px; height: 466px; }
-.zone { position: absolute; border-radius: 30px; }
-.key { position: absolute; width: 48px; height: 76px; border-radius: 24px; }
-.splash { position: absolute; left: 136px; top: 139px; width: 194px; height: 188px; animation-name: turn; animation-duration: 1600ms; }
-.flower { position: absolute; left: 141px; top: 93px; width: 194px; height: 188px; transform: rotate(0deg); transform-origin: 97px 94px; animation-name: turn; animation-duration: 3200ms; animation-iteration-count: infinite; animation-timing-function: linear; }
-.model { position: absolute; left: 168px; top: 46px; width: 148px; height: 32px; font-size: 19px; text-align: center; lines: 1; text-overflow: ellipsis; }
-.chipz { left: 126px; top: 36px; width: 224px; height: 52px; }
-.micz { left: 78px; top: 328px; width: 106px; height: 108px; }
-.askz { left: 184px; top: 328px; width: 205px; height: 108px; }
-.pressed { animation-name: buttonPress; animation-duration: 180ms; animation-timing-function: ease-out; }
-@keyframes buttonPress { 0% { transform: scale(1); } 45% { transform: scale(0.95); } 100% { transform: scale(1); } }
-.feedback { position: absolute; border-radius: 48px; background-color: rgba(255,255,255,0.22); border: 2px solid rgba(255,255,255,0.52); animation-name: tapBloom; animation-duration: 180ms; animation-timing-function: ease-out; }
-.mic-feedback { left: 78px; top: 328px; width: 106px; height: 108px; }
-.ask-feedback { left: 184px; top: 328px; width: 205px; height: 108px; }
-@keyframes tapBloom { from { opacity: 0.42; transform: scale(0.97); } to { opacity: 0; transform: scale(1.025); } }
-.spark { position: absolute; left: 372px; top: 96px; width: 30px; height: 30px; }
-.chat { position: absolute; left: 60px; top: 70px; width: 350px; height: 310px; }
-.row { align-items: flex-start; padding: 8px 0px; }
-.ava { width: 46px; height: 46px; margin-right: 10px; }
-.spin { animation-name: turn; animation-duration: 1200ms; animation-iteration-count: infinite; animation-timing-function: linear; }
-.col { width: 290px; flex-direction: column; align-items: flex-start; }
-.name { font-size: 19px; }
-.user { max-width: 290px; padding: 8px 20px; border-radius: 24px; font-size: 23px; }
-.assistant { width: 290px; font-size: 23px; }
-.btn { position: absolute; top: 390px; width: 54px; height: 54px; }
-.b1 { left: 172px; }
-.b2 { left: 240px; }
-.draft { position: absolute; left: 48px; top: 72px; width: 370px; height: 52px; font-size: 27px; text-align: center; lines: 1; }
+.zone { position: absolute; border-radius: 35px; }
+.flash { position: absolute; border-radius: 35px; background-color: rgba(255,255,255,0.38); animation-name: pulse; animation-duration: 110ms; }
+@keyframes pulse { from { opacity: 1; transform: scale(0.94); } to { opacity: 0.1; transform: scale(1); } }
+.pick { left: 113px; top: 34px; width: 240px; height: 48px; }
+.dot { position: absolute; left: 128px; top: 52px; width: 12px; height: 12px; border-radius: 6px; }
+.model { left: 142px; top: 37px; width: 174px; height: 42px; font-size: 18px; }
+.flower { position: absolute; left: 162px; top: 95px; width: 142px; height: 138px; transform-origin: 71px 69px; animation-name: orbit; animation-duration: 14000ms; animation-iteration-count: infinite; animation-timing-function: linear; }
+@keyframes orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.title { left: 83px; top: 236px; width: 300px; height: 47px; font-size: 40px; font-weight: bold; }
+.compose { left: 80px; top: 293px; width: 306px; height: 70px; }
+.ask { left: 145px; top: 293px; width: 210px; height: 70px; font-size: 27px; color: #FFFFFF; font-weight: bold; }
+.surprise { left: 116px; top: 375px; width: 116px; height: 52px; }
+.recent { left: 239px; top: 375px; width: 111px; height: 52px; }
+.idea { left: 155px; top: 375px; width: 65px; height: 52px; font-size: 22px; }
+.history { left: 280px; top: 375px; width: 57px; height: 52px; font-size: 22px; }
+.avatar { position: absolute; left: 119px; top: 31px; width: 39px; height: 38px; }
+.heading { left: 160px; top: 29px; width: 191px; height: 42px; font-size: 20px; }
+.prompt { left: 78px; top: 79px; width: 310px; height: 74px; }
+.question { left: 94px; width: 278px; height: 31px; font-size: 24px; color: #FFFFFF; }
+.second { top: 115px; }
+.line { left: 68px; width: 330px; height: 30px; text-align: left; font-size: 24px; color: #121E45; }
+.first { top: 171px; }
+.l2 { top: 200px; }
+.l3 { top: 229px; }
+.l4 { top: 258px; }
+.l5 { top: 287px; }
+.pager { left: 141px; top: 319px; width: 184px; height: 42px; font-size: 19px; color: #4152A7; }
+.arrow { top: 312px; width: 74px; height: 53px; color: #214FEA; font-size: 29px; font-weight: bold; }
+.left { left: 72px; }
+.right { left: 320px; }
+.back { left: 107px; top: 377px; width: 54px; height: 54px; }
+.plus { left: 305px; top: 377px; width: 54px; height: 54px; }
+.reply { left: 169px; top: 377px; width: 128px; height: 54px; font-size: 22px; color: #FFFFFF; }
+.draft { left: 58px; top: 75px; width: 350px; height: 42px; font-size: 26px; }
+.cancel { left: 169px; top: 22px; width: 128px; height: 52px; font-size: 23px; }
 .send { position: absolute; left: 207px; top: 22px; width: 52px; height: 52px; }
+.key { position: absolute; width: 41px; height: 66px; }
 .shift { left: 80px; top: 340px; width: 66px; height: 68px; }
 .space { left: 150px; top: 340px; width: 170px; height: 68px; }
 .del { left: 328px; top: 340px; width: 66px; height: 68px; }
-@keyframes turn { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 </style>
