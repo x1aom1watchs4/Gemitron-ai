@@ -10,8 +10,8 @@ import java.util.concurrent.TimeUnit
 class AiClient(private val store: SecureStore) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .callTimeout(75, TimeUnit.SECONDS)
+        .readTimeout(110, TimeUnit.SECONDS)
+        .callTimeout(120, TimeUnit.SECONDS)
         .build()
     private val base = "https://generativelanguage.googleapis.com/v1beta"
     val defaultModel = "gemini-3.6-flash"
@@ -62,7 +62,7 @@ class AiClient(private val store: SecureStore) {
 
     private fun generateGroq(messages: JSONArray, model: String): String {
         val key = store.getGroqKey() ?: throw IOException("Добавьте Groq API Key в приложении на телефоне")
-        val chat = JSONArray().put(JSONObject().put("role", "system").put("content", "Ты Nemetron AI — краткий и полезный ассистент. Отвечай на русском, если пользователь пишет по-русски."))
+        val chat = JSONArray().put(JSONObject().put("role", "system").put("content", "Ты Nemetron AI — понятный и полезный ассистент. При необходимости отвечай подробно, соразмерно вопросу. Отвечай на русском, если пользователь пишет по-русски."))
         for (i in 0 until messages.length()) {
             val item = messages.getJSONObject(i)
             val text = item.optString("text")
@@ -70,7 +70,7 @@ class AiClient(private val store: SecureStore) {
         }
         if (chat.length() <= 1) throw IOException("Вопрос пустой")
         val body = JSONObject().put("model", model.ifBlank { "openai/gpt-oss-20b" }).put("messages", chat)
-            .put("max_tokens", 1024).put("temperature", 0.7).put("stream", false)
+            .put("max_tokens", 3072).put("temperature", 0.7).put("stream", false)
         val req = Request.Builder().url("https://api.groq.com/openai/v1/chat/completions")
             .header("Authorization", "Bearer $key").header("Content-Type", "application/json")
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
@@ -107,7 +107,7 @@ class AiClient(private val store: SecureStore) {
         if (contents.length() == 0) throw IOException("Вопрос пустой")
         val body = JSONObject()
             .put("contents", contents)
-            .put("generationConfig", JSONObject().put("maxOutputTokens", 1024))
+            .put("generationConfig", JSONObject().put("maxOutputTokens", 3072))
         val req = request("$base/models/$defaultModel:generateContent")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()

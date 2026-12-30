@@ -29,15 +29,16 @@ function create() {
   }
   return {p, conn, sent, reads, saved, incoming, run}
 }
-test('Both Russian layouts, end of long draft, and immediate prompt', () => {
+test('Complete Russian layout, end of long draft, and immediate prompt', () => {
   const {p,run,sent} = create()
   p.compose(); run(110)
   p.tap(p.keys.find(k => k.c === 'а').c)
   assert.equal(p.shown, 'А|')
-  p.shift(); p.tap(p.keys.find(k => k.c === 'ё').c)
+  p.tap(p.keys.find(k => k.c === 'ё').c)
   assert.equal(p.shown, 'Аё|')
   p.type('Щ'.repeat(160)+'а')
-  assert.match(p.shown, /^…Щ+а\|$/)
+  assert.match(p.shown, /^Щ+а\|$/)
+  assert.ok(p.draftTop.startsWith('…'))
   p.sendPress(); run(110)
   assert.equal(p.screen, 'chat')
   assert.ok(p.q1 && p.q2.endsWith('…'))
@@ -81,7 +82,7 @@ test('Long text, page turns, word boundaries and history', () => {
   assert.ok(p.canNext && p.line5)
   let result = ''
   do {
-    result += [p.line1,p.line2,p.line3,p.line4,p.line5].join('')
+    result += [p.line1,p.line2,p.line3,p.line4,p.line5,p.line6,p.line7,p.line8].join('')
     if (!p.canNext) break
     p.swipe({direction:'up'})
   } while (p.page < 100)
@@ -94,7 +95,7 @@ test('Long text, page turns, word boundaries and history', () => {
 })
 test('Timeout, network failures, empty legacy replies and error retry', () => {
   const {p, incoming, run, conn, sent} = create()
-  p.ask('Один'); run(95000)
+  p.ask('Один'); run(135000)
   assert.equal(p.action, 'Повтор')
   p.ask('Два'); conn.onclose()
   assert.equal(p.busy,false)
@@ -129,4 +130,44 @@ test('Can leave while waiting, then read the finished reply', () => {
   p.recent(); run(110); run(100)
   assert.equal(p.line1, 'Привет!')
   assert.equal(p.action, 'Написать')
+})
+
+test('Complete alphabet, independent symbol/language switches, multiplication and clearing', () => {
+  const {p,run,sent} = create()
+  p.compose(); run(110)
+  assert.equal(p.keys.length,33)
+  assert.equal(new Set(p.keys.map(k => k.c)).size,33)
+  for(const ch of 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя') assert.ok(p.keys.some(k => k.c === ch),ch)
+  p.tap('а'); p.tap('ё'); p.shift(); p.tap('ъ'); p.shift()
+  p.symbols(); assert.ok(p.keys.some(k => k.c === '×'))
+  p.tap('×'); p.tap('2'); p.symbols()
+  assert.equal(p.draft,'АёЪ×2')
+  p.language(); assert.equal(p.layer,'en')
+  p.language(); assert.equal(p.layer,'ru')
+  p.erase(); assert.equal(p.draft,'АёЪ×')
+  p.clearDraft(); assert.equal(p.ready,false)
+  p.symbols(); p.tap('2'); p.tap('×'); p.tap('3')
+  p.sendPress(); run(110)
+  assert.equal(sent.at(-1).messages.at(-1).text,'2×3')
+  assert.equal(p.q1,'2×3')
+})
+test('Large responses retain every character across eight-line pages and ACKs', () => {
+  const {p, incoming, run, sent} = create()
+  p.ask('Длинный ответ')
+  const answer = ('Проверка длинного ответа: 2 × 3 = 6. Ясный текст. ').repeat(130).trim()
+  let j=0
+  for(let offset=0;offset<answer.length;offset+=160) {
+    incoming({t:'part', i:j++, s:answer.slice(offset,offset+160), last:offset+160>=answer.length})
+  }
+  run(1000)
+  assert.ok(p.line8 && p.multiPage && p.pages>1)
+  assert.equal(sent.filter(m=>m.t==='ack').length,j)
+  let result=''
+  do {
+    result += [p.line1,p.line2,p.line3,p.line4,p.line5,p.line6,p.line7,p.line8].join('')
+    if (!p.canNext) break
+    p.next()
+  } while(p.page<200)
+  assert.equal(result.replace(/\s/g,''),answer.replace(/\s/g,''))
+  assert.equal(p.scrollTop,290)
 })
