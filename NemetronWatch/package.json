@@ -1,6 +1,6 @@
 {
   "name": "nemetron-watch",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "scripts": {
     "build": "aiot build",
     "release": "aiot release",

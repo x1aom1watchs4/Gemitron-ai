@@ -32,9 +32,15 @@
         <text class="tab-card" for="{{ideaItems}}" style="top: {{$item.y}}px" onclick="askIdea($item.i)">{{$item.label}}</text>
       </div>
       <div class="nav-pill"></div>
-      <text class="nav-item nav-chat" style="background-color: {{tab == 'chat' ? '#C6B4FF' : '#30283F'}}; color: {{tab == 'chat' ? '#24133F' : '#E5D9FF'}}" onclick="switchTab('chat')">Чат</text>
-      <text class="nav-item nav-dialogs" style="background-color: {{tab == 'dialogs' ? '#C6B4FF' : '#30283F'}}; color: {{tab == 'dialogs' ? '#24133F' : '#E5D9FF'}}" onclick="switchTab('dialogs')">Диалоги</text>
-      <text class="nav-item nav-ideas" style="background-color: {{tab == 'ideas' ? '#C6B4FF' : '#30283F'}}; color: {{tab == 'ideas' ? '#24133F' : '#E5D9FF'}}" onclick="switchTab('ideas')">Идея ИИ</text>
+      <div class="nav-item nav-chat" style="background-color: {{tab == 'chat' ? '#C6B4FF' : '#3A304A'}}"></div>
+      <text class="nav-label nav-chat" style="color: {{tab == 'chat' ? '#24133F' : '#E5D9FF'}}">Чат</text>
+      <div class="nav-hit nav-chat" onclick="switchTab('chat')"></div>
+      <div class="nav-item nav-dialogs" style="background-color: {{tab == 'dialogs' ? '#C6B4FF' : '#3A304A'}}"></div>
+      <text class="nav-label nav-dialogs" style="color: {{tab == 'dialogs' ? '#24133F' : '#E5D9FF'}}">Диалоги</text>
+      <div class="nav-hit nav-dialogs" onclick="switchTab('dialogs')"></div>
+      <div class="nav-item nav-ideas" style="background-color: {{tab == 'ideas' ? '#C6B4FF' : '#3A304A'}}"></div>
+      <text class="nav-label nav-ideas" style="color: {{tab == 'ideas' ? '#24133F' : '#E5D9FF'}}">Идея ИИ</text>
+      <div class="nav-hit nav-ideas" onclick="switchTab('ideas')"></div>
     </div>
 
     <div class="screen" if="{{screen == 'chat'}}">
@@ -689,10 +695,12 @@ text { position: absolute; font-family: ru; color: #F6F0FF; text-align: center; 
 .ask-flower { position: absolute; left: 65px; top: 280px; width: 29px; height: 29px; }
 .ask-text { left: 94px; top: 272px; width: 277px; height: 44px; font-size: 25px; color: #E5D9FF; }
 .ask-arrow { left: 372px; top: 272px; width: 34px; height: 44px; font-size: 26px; border-radius: 21px; background-color: #C6B4FF; color: #24133F; }
-.nav-pill { position: absolute; left: 83px; top: 337px; width: 300px; height: 64px; border-radius: 32px; background-color: #30283F; }
-.nav-item { top: 344px; width: 96px; height: 50px; border-radius: 25px; font-size: 18px; font-weight: bold; }
-.nav-chat { left: 87px; }
-.nav-dialogs { left: 185px; }
+.nav-pill { position: absolute; left: 81px; top: 330px; width: 304px; height: 74px; border-radius: 37px; background-color: #30283F; }
+.nav-item { position: absolute; top: 335px; width: 98px; height: 64px; border-radius: 32px; }
+.nav-label { position: absolute; top: 354px; width: 98px; height: 30px; font-size: 20px; font-weight: bold; text-align: center; }
+.nav-hit { position: absolute; top: 335px; width: 98px; height: 64px; border-radius: 32px; background-color: rgba(0,0,0,0); }
+.nav-chat { left: 85px; }
+.nav-dialogs { left: 184px; }
 .nav-ideas { left: 283px; }
 .tab-title { left: 122px; top: 66px; width: 222px; height: 42px; font-size: 30px; font-weight: bold; color: #E5D9FF; }
 .tab-flower { position: absolute; left: 215px; top: 32px; width: 36px; height: 36px; }
