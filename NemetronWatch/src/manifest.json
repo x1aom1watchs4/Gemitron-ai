@@ -1,9 +1,9 @@
 {
   "package": "com.nemetron.ai",
   "name": "Nemetron AI",
-  "versionName": "0.5.1",
-  "versionCode": 10,
-  "icon": "/common/logo.png",
+  "versionName": "0.5.3",
+  "versionCode": 12,
+  "icon": "/common/bubbles/flower.png",
   "minAPILevel": 1,
   "deviceTypeList": [
     "watch"

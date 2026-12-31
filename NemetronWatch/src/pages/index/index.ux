@@ -3,25 +3,38 @@
     <div class="screen" if="{{screen == 'home'}}">
       <div class="halo one"></div>
       <div class="halo two"></div>
-      <div class="hero"></div>
-      <image class="flower" src="/common/bubbles/flower.png"></image>
-      <text class="title">Nemetron AI</text>
-      <text class="model" onclick="cycleModel">{{shortModel}}</text>
-      <div class="dot" style="background-color: {{online ? '#83E0AE' : '#A8A3BC'}}"></div>
-      <text class="status">{{online ? 'Онлайн' : 'Нет связи'}}</text>
-      <text class="ask" onclick="compose">{{busy ? 'К ответу' : 'Спроси что угодно'}}</text>
-      <div class="tile recent"></div>
-      <div class="tile surprise"></div>
-      <text class="tile-icon recent-icon">...</text>
-      <image class="idea-icon" src="/common/bubbles/flower.png"></image>
-      <text class="history">Диалоги</text>
-      <text class="idea">Идея ИИ</text>
-      <div class="zone recent" onclick="recent"></div>
-      <div class="zone surprise" onclick="quick"></div>
-      <div class="flash ask" if="{{press == 'write'}}"></div>
-      <div class="flash recent" if="{{press == 'chat'}}"></div>
-      <div class="flash surprise" if="{{press == 'idea'}}"></div>
-      <div class="flash model" if="{{press == 'model'}}"></div>
+      <div class="home-content" if="{{tab == 'chat'}}">
+        <div class="hero"></div>
+        <image class="flower" src="/common/bubbles/flower.png"></image>
+        <text class="title">Nemetron</text>
+        <text class="model" onclick="cycleModel">{{shortModel}}</text>
+        <div class="dot" style="background-color: {{online ? '#83E0AE' : '#A8A3BC'}}"></div>
+        <text class="status">{{online ? 'Онлайн' : 'Нет связи'}}</text>
+        <div class="ask-field"></div>
+        <image class="ask-flower" src="/common/bubbles/flower.png"></image>
+        <text class="ask-text">{{busy ? 'К ответу' : 'Спроси что угодно'}}</text>
+        <text class="ask-arrow">&gt;</text>
+        <div class="ask-hit" onclick="compose"></div>
+        <div class="flash ask-field" if="{{press == 'write'}}"></div>
+        <div class="flash model" if="{{press == 'model'}}"></div>
+      </div>
+      <div class="home-content" if="{{tab == 'dialogs'}}">
+        <text class="tab-title">Диалоги</text>
+        <text class="empty-history" if="{{!historyItems.length}}">Пока нет диалогов</text>
+        <text class="tab-card" for="{{historyItems}}" style="top: {{$item.y}}px" onclick="openHistory($item.i)">{{$item.label}}</text>
+        <text class="hist-prev" if="{{historyPage > 0}}" onclick="historyPrev">&lt;</text>
+        <text class="hist-next" if="{{historyMore}}" onclick="historyNext">&gt;</text>
+        <text class="hist-counter" if="{{historyItems.length}}">{{historyLabel}}</text>
+      </div>
+      <div class="home-content" if="{{tab == 'ideas'}}">
+        <image class="tab-flower" src="/common/bubbles/flower.png"></image>
+        <text class="tab-title">Идея ИИ</text>
+        <text class="tab-card" for="{{ideaItems}}" style="top: {{$item.y}}px" onclick="askIdea($item.i)">{{$item.label}}</text>
+      </div>
+      <div class="nav-pill"></div>
+      <text class="nav-item nav-chat" style="background-color: {{tab == 'chat' ? '#C6B4FF' : '#30283F'}}; color: {{tab == 'chat' ? '#24133F' : '#E5D9FF'}}" onclick="switchTab('chat')">Чат</text>
+      <text class="nav-item nav-dialogs" style="background-color: {{tab == 'dialogs' ? '#C6B4FF' : '#30283F'}}; color: {{tab == 'dialogs' ? '#24133F' : '#E5D9FF'}}" onclick="switchTab('dialogs')">Диалоги</text>
+      <text class="nav-item nav-ideas" style="background-color: {{tab == 'ideas' ? '#C6B4FF' : '#30283F'}}; color: {{tab == 'ideas' ? '#24133F' : '#E5D9FF'}}" onclick="switchTab('ideas')">Идея ИИ</text>
     </div>
 
     <div class="screen" if="{{screen == 'chat'}}">
@@ -56,10 +69,12 @@
 
     <div class="screen" if="{{screen == 'kb'}}">
       <text class="kb-back" onclick="closeKb">Назад</text>
+      <text class="kb-mode" onclick="keyboardMode">{{modeLabel}}</text>
       <div class="input-card"></div>
       <text class="draft-top">{{draftTop}}</text>
       <text class="draft" style="top: {{draftTop ? 86 : 73}}px">{{shown}}</text>
       <text class="clear" onclick="clearDraft">×</text>
+      <div class="home-content" if="{{layer == 'ex' || inputMode == 'full'}}">
       <text class="key" for="{{keys}}" style="left: {{$item.x}}px; top: {{$item.y}}px; width: {{$item.w}}px; background-color: {{keyPressed == $item.c ? '#BDAAFF' : '#302B3D'}}; color: {{keyPressed == $item.c ? '#24133F' : '#F6F0FF'}}" onclick="tap($item.c)">{{$item.label}}</text>
       <text class="shift" onclick="shift">{{caps ? 'ABC' : 'Aa'}}</text>
       <text class="symbols" onclick="symbols">{{layer == 'ex' ? 'АБВ' : '123'}}</text>
@@ -68,6 +83,14 @@
       <text class="del" onclick="erase">DEL</text>
       <text class="send" style="background-color: {{ready ? '#C6B4FF' : '#383244'}}; color: {{ready ? '#24133F' : '#A8A3BC'}}" onclick="sendPress">Отправить</text>
       <div class="flash send" if="{{press == 'send'}}"></div>
+      </div>
+      <div class="home-content" if="{{layer != 'ex' && inputMode != 'full'}}">
+        <text class="prediction" onclick="nextPrediction">{{predictionLabel}}</text>
+        <text class="t9-key" for="{{t9Keys}}" style="left: {{$item.x}}px; top: {{$item.y}}px; background-color: {{keyPressed == $item.c ? '#C6B4FF' : '#342C46'}}; color: {{keyPressed == $item.c ? '#24133F' : '#F6F0FF'}}" onclick="t9Tap($item.c)">{{$item.label}}</text>
+        <text class="t9-lang" onclick="language">{{languageName}}</text>
+        <text class="t9-shift" onclick="shift">{{caps ? 'ABC' : 'Aa'}}</text>
+        <text class="t9-send" style="background-color: {{ready ? '#C6B4FF' : '#383244'}}; color: {{ready ? '#24133F' : '#A8A3BC'}}" onclick="sendPress">Отправить</text>
+      </div>
     </div>
   </div>
 </template>
@@ -89,6 +112,41 @@ const IDEAS = [
   'Дай короткую разминку для мозга.',
   'Придумай загадку.'
 ]
+const T9_GROUPS = { ru: ['','.,?!','абвг','деёжз','ийкл','мноп','рсту','фхцч','шщъы','ьэюя'], en: ['','.,?!','abc','def','ghi','jkl','mno','pqrs','tuv','wxyz'] }
+const T9_WORDS = { ru: 'привет здравствуй здравствуйте приветик добрый доброе утро день вечер ночи как дела что делаешь делать делаю ты тебя тебе твоё твое твой твоя твои я мне меня мой моя мы нам нас вы вам вас он она оно они их его её ее есть нет да не ну вот это этот эта эти тот там тут где куда откуда когда почему зачем какой какая какие сколько кто кого чем чего про для или если тогда потому чтобы могу можешь можно надо нужно хочу хочешь хотел хотела спасибо пожалуйста извини извините пока хорошо отлично нормально супер класс круто плохо грустно весело рад рада интересно понятно понимаю понял поняла знаю знаешь скажи расскажи объясни покажи напиши придумай сделай помоги помогите найди посчитай реши переведи ответь спроси вопрос ответ пример текст слово слова предложение история факт факты идея идеи загадка загадку шутка шутку анекдот стих стихи сказка сказку рассказ рассказать написать читать учить учиться учёба учеба урок уроки школа класс задача задачи математика русский английский язык языки перевод число числа плюс минус умножение деление равно будет было быть стал стала сегодня завтра вчера сейчас потом скоро время час часы минут минута секунду год годы месяц неделя погода дождь снег солнце солнечно холодно тепло жарко небо голубое синий красный зелёный зеленый белый чёрный черный свет звук музыка песня фильм кино игра игры телефон компьютер приложение программа интернет сеть связь подключить подключение блютуз bluetooth экран клавиатура кнопка кнопки часы батарея заряд модель искусственный интеллект нейросеть робот помощник ассистент неметрон работает работа работать работаешь можешь умеешь умею возможности здоровье спорт отдых еда вода чай кофе молоко хлеб яблоко кошка кот собака животные птица мир земля космос планета луна звезда звёзды звезды город страна россия москва петербург друг друзья дружба семья мама папа брат сестра имя зовут лет возраст люблю нравится любимый любимая новый новая новые старый старая большой большая маленький маленькая быстро медленно больше меньше первый второй третий один два три четыре пять шесть семь восемь девять десять ноль сто тысяча помощь нужна нужен правильно неправильно верно ошибка ошибки решение результат раз ещё еще опять снова очень совсем просто только уже тоже всегда никогда иногда здесь рядом сейчас дальше дальше вместе много мало другой другое другой такой такая такие самый самая самые приветствую доброго вечера утром вечером ночью приятного аппетита хорошего дня спокойной ночи поздравляю праздник день рождения удачи успехов замечательно прекрасно неплохо слушай ответишь ответил отвечаешь отвечать сделано готов готово готова готовый открывай открой закрой настрой настройка настройки включи выключи включить выключить обновить обновление версия скачать установить установи отправь получи сообщение сообщения диалог диалоги история истории запрос запросы онлайн офлайн звук громкость яркость цвет цветок фиолетовый фиолетовая лаванда символ символы буква буквы пробел отправить удалить удалить ввод предсказание словарь подсказка подсказки печатать печатаю повтори повтор вопросик подскажи совет советы интересно интересный полезный полезное объяснение объяснить разница отличие сравни сравнение выбрать выбор лучше хуже значит значение переводчик английском русском французский немецкий испанский китайский япония китай европа нидерланды амстердам россия российский погулять гулять играть играться отдыхать посоветуй предложи узнай узнал узнать научи научиться научный наука физика химия биология география история литература информатика программирование код кодить питон python джава java javascript котлин kotlin андроид android часы xiaomi watch модель модели гемини грок дипсик deepseek groq gemini неметрон неметрону часы часах телефоне телефонный карман кармане батарейка аккумулятор зарядка связь соединение сеть сообщение ответил ответила ответов ответы вопросов вопросами пожалуйста благодарю понятно ясное ясный понятно понятно'.split(' '), en: 'hello hi hey good morning afternoon evening night how are you doing fine well thanks thank please yes no what why where when which who can could would should tell me about explain help write show find make create calculate translate answer question idea ideas weather today tomorrow yesterday time date day week month year phone watch computer internet app model assistant artificial intelligence robot chat history keyboard message messages hello world my name is your name nice meet goodbye see later great okay cool awesome sad happy tired fun interesting know think want need more less best better first second new old one two three four five six seven eight nine ten zero math plus minus multiply divide number numbers language english russian learn school code programming python java android xiaomi nemetron gemini deepseek groq battery charge connect bluetooth screen setting settings work works working play game music song movie book read story joke fact facts space earth sun moon stars city country friend family cat dog food water coffee tea apple blue red green white black purple flower please again next previous send delete clear type word words'.split(' ') }
+function wordCode(word, lang) {
+  return word.split('').map(c => {
+    for (let i = 2; i < 10; i++) if (T9_GROUPS[lang][i].indexOf(c) >= 0) return String(i)
+    return '-'
+  }).join('')
+}
+const T9_INDEX = {}
+Object.keys(T9_WORDS).forEach(lang => {
+  const seen = {}
+  T9_INDEX[lang] = T9_WORDS[lang].filter(word => {
+    if (seen[word]) return false
+    seen[word] = true
+    return true
+  }).map(word => ({ word, code: wordCode(word, lang) }))
+})
+function predictions(code, lang) {
+  if (!code) return []
+  const exact = [], prefix = []
+  T9_INDEX[lang].forEach(row => {
+    if (row.code === code) exact.push(row.word)
+    else if (row.code.indexOf(code) === 0) prefix.push(row.word)
+  })
+  return exact.concat(prefix).slice(0, 12)
+}
+function t9KeysOf(lang) {
+  const keys = []
+  for (let i = 0; i < 12; i++) {
+    const c = i < 9 ? String(i+1) : ['symbols','0','delete'][i-9]
+    const label = i < 9 ? c + ' ' + T9_GROUPS[lang][i+1].toUpperCase() : ['123','0 Пробел','DEL'][i-9]
+    keys.push({ c, label, x: 59 + (i % 3)*116, y: 160 + Math.floor(i/3)*49, w:112, h:46 })
+  }
+  return keys
+}
 function keysOf(name, caps) {
   const keys = []
   LAYERS[name].forEach((row, r) => {
@@ -211,7 +269,10 @@ const MODELS = [
 
 export default {
   private: {
-    screen: 'home', press: '', online: false, busy: false,
+    screen: 'home', tab: 'chat', press: '', online: false, busy: false,
+    historyItems: [], historyPage: 0, historyMore: false, historyLabel: '',
+    ideaItems: ['Идея на сегодня','Удивительный факт','Разминка для мозга','Загадка'].map((label,i) => ({label,i,y:112+i*46})),
+    inputMode: 'predict', modeLabel: 'T9', t9Keys: t9KeysOf('ru'), t9Code: '', predictionLabel: 'Подсказки T9',
     modelName: MODELS[0].n, shortModel: 'Gemini', layer: 'ru', keys: keysOf('ru', false), caps: false, languageName: 'RU', keyPressed: '',
     draft: '', draftTop: '', shown: 'Введите вопрос', ready: false,
     heading: '', q1: '', q2: '', line1: '', line2: '', line3: '', line4: '', line5: '', line6: '', line7: '', line8: '', expanded: false, multiPage: false, scrollTop: 158,
@@ -255,6 +316,7 @@ export default {
         this.turns.push({ q: row.text, a: missing ? 'Ответ не получен.' : a.text,
           model: a.model || 'Nemetron', error: missing || !!a.error })
       }
+      this.updateHistory()
       if (this.screen === 'chat' && this.turns.length) this.latest()
     } })
     this.send({ t: 'models' })
@@ -265,6 +327,7 @@ export default {
     clearTimeout(this.pressTimer)
     clearTimeout(this.printTimer)
     clearTimeout(this.keyTimer)
+    clearTimeout(this.multiTimer)
     this.conn.onopen = this.conn.onclose = this.conn.onerror = this.conn.onmessage = null
   },
 
@@ -343,6 +406,39 @@ export default {
     vibrator.vibrate({ mode: 'short' })
   },
 
+  switchTab(tab) {
+    if (['chat','dialogs','ideas'].indexOf(tab) < 0) return
+    this.tab = tab
+    this.screen = 'home'
+    if (tab === 'dialogs') { this.historyPage = 0; this.updateHistory() }
+    vibrator.vibrate({ mode: 'short' })
+  },
+  updateHistory() {
+    const total = this.turns.length
+    const pages = Math.max(1, Math.ceil(total/3))
+    this.historyPage = Math.max(0, Math.min(this.historyPage, pages-1))
+    const start = total - 1 - this.historyPage*3
+    const rows = []
+    for (let n = 0; n < 3 && start-n >= 0; n++) {
+      const i = start-n
+      const label = wrap(display(this.turns[i].q), 1240)
+      rows.push({ i, y: 120+n*54, label: (label[0] || 'Диалог') + (label.length > 1 ? '…' : '') })
+    }
+    this.historyItems = rows
+    this.historyMore = this.historyPage + 1 < pages
+    this.historyLabel = (this.historyPage+1) + ' / ' + pages
+  },
+  historyPrev() { if (this.historyPage > 0) { this.historyPage--; this.updateHistory() } },
+  historyNext() { if (this.historyMore) { this.historyPage++; this.updateHistory() } },
+  openHistory(i) {
+    if (!this.turns[i]) return
+    this.screen = 'chat'
+    this.showTurn(i)
+  },
+  askIdea(i) {
+    if (this.busy) this.latest()
+    else if (IDEAS[i]) this.ask(IDEAS[i])
+  },
   compose() { this.feedback('write', () => this.busy ? this.latest() : this.openKb()) },
   recent() { this.feedback('chat', this.latest) },
   quick() {
@@ -385,17 +481,102 @@ export default {
     this.previous = this.screen
     this.screen = 'kb'
     this.fresh = false
-    this.type(this.draft)
+    this.renderDraft()
   },
-  closeKb() { this.screen = this.previous || 'home' },
+  closeKb() { this.resetMulti(); this.screen = this.previous || 'home' },
+  resetMulti() {
+    clearTimeout(this.multiTimer)
+    this.multiKey = ''
+    this.multiIndex = 0
+  },
+  resetPrediction() {
+    this.t9Code = ''
+    this.options = []
+    this.optionIndex = 0
+    this.predictionLabel = this.inputMode === 'multi' ? 'Повторяйте нажатия' : 'Подсказки T9'
+  },
   type(text) {
+    this.resetMulti()
+    this.resetPrediction()
     this.draft = text.slice(0, 200)
-    this.ready = !!this.draft.trim()
-    const rows = this.draft ? wrap(this.draft + '|', 1050) : []
+    this.renderDraft()
+  },
+  langCode() { return this.languageName === 'RU' ? 'ru' : 'en' },
+  candidate() {
+    const word = (this.options || [])[this.optionIndex || 0] || ''
+    if (!word) return ''
+    return this.caps ? word.toUpperCase() : !this.draft ? word[0].toUpperCase() + word.slice(1) : word
+  },
+  renderDraft() {
+    const pending = this.candidate()
+    const preview = (this.draft + (this.t9Code ? pending || this.t9Code : '')).slice(0,200)
+    this.ready = !!preview.trim() && (!this.t9Code || !!pending)
+    const rows = preview ? wrap(preview + '|', 1050) : []
     this.shown = rows.length ? rows[rows.length-1] : 'Введите вопрос'
     this.draftTop = rows.length > 1 ? (rows.length > 2 ? '…' : '') + rows[rows.length-2] : ''
   },
   clearDraft() { this.type('') },
+  updatePrediction() {
+    this.options = predictions(this.t9Code, this.langCode()).filter(word => word.length + this.draft.length <= 200)
+    this.optionIndex = 0
+    this.showPrediction()
+  },
+  showPrediction() {
+    const word = this.candidate()
+    this.predictionLabel = this.t9Code
+      ? word ? word + '  ' + ((this.optionIndex || 0)+1) + '/' + this.options.length + ' >' : 'Нет слова: режим АБВ'
+      : this.inputMode === 'multi' ? 'Повторяйте нажатия' : 'Подсказки T9'
+    this.renderDraft()
+  },
+  nextPrediction() {
+    if (!this.t9Code || !this.options || this.options.length < 2) return
+    this.optionIndex = (this.optionIndex+1) % this.options.length
+    this.showPrediction()
+  },
+  commitPrediction() {
+    if (!this.t9Code) return true
+    const word = this.candidate()
+    if (!word) return false
+    this.type(this.draft + word)
+    return true
+  },
+  keyboardMode() {
+    // An unresolved numeric sequence is not sent as a word. Use multi-tap to enter it.
+    if (!this.commitPrediction()) this.resetPrediction()
+    this.resetMulti()
+    if (this.layer === 'ex') this.setLayer(this.langCode())
+    else this.inputMode = this.inputMode === 'predict' ? 'multi' : this.inputMode === 'multi' ? 'full' : 'predict'
+    this.modeLabel = this.inputMode === 'predict' ? 'T9' : this.inputMode === 'multi' ? 'АБВ' : 'Полная'
+    this.resetPrediction()
+    this.renderDraft()
+  },
+  t9Tap(c) {
+    this.keyPressed = c
+    clearTimeout(this.keyTimer)
+    this.keyTimer = setTimeout(() => { this.keyPressed = '' }, 100)
+    if (c === '0') { this.space(); return }
+    if (c === 'delete') { this.erase(); return }
+    if (c === 'symbols') { this.symbols(); return }
+    if (this.inputMode === 'predict' && c !== '1') {
+      if (this.draft.length + this.t9Code.length >= 200) return
+      this.resetMulti()
+      this.t9Code += c
+      this.updatePrediction()
+      return
+    }
+    if (!this.commitPrediction()) return
+    const chars = T9_GROUPS[this.langCode()][Number(c)]
+    if (!chars) return
+    const repeat = this.multiKey === c && this.draft.length > 0
+    const pos = repeat ? (this.multiIndex+1) % chars.length : 0
+    const prefix = repeat ? this.draft.slice(0,-1) : this.draft
+    if (prefix.length >= 200) return
+    const ch = this.caps || !prefix ? chars[pos].toUpperCase() : chars[pos]
+    this.type(prefix + ch)
+    this.multiKey = c
+    this.multiIndex = pos
+    this.multiTimer = setTimeout(() => { this.multiKey = ''; this.multiIndex = 0 }, 850)
+  },
   tap(c) {
     if (!c) return
     this.keyPressed = c
@@ -408,28 +589,43 @@ export default {
     this.keys = keysOf(name, this.caps)
   },
   shift() {
+    this.resetMulti()
     this.caps = !this.caps
     this.keys = keysOf(this.layer, this.caps)
+    this.showPrediction()
   },
   symbols() {
-    if (this.layer === 'ex') this.setLayer(this.languageName === 'RU' ? 'ru' : 'en')
+    if (!this.commitPrediction()) return
+    this.resetMulti()
+    if (this.layer === 'ex') this.setLayer(this.langCode())
     else this.setLayer('ex')
   },
   language() {
+    if (!this.commitPrediction()) return
+    this.resetMulti()
     this.languageName = this.languageName === 'RU' ? 'EN' : 'RU'
-    this.setLayer(this.languageName === 'RU' ? 'ru' : 'en')
+    this.setLayer(this.langCode())
+    this.t9Keys = t9KeysOf(this.langCode())
+    this.resetPrediction()
+    this.renderDraft()
   },
-  space() { if (this.draft) this.type(this.draft + ' ') },
-  erase() { if (this.draft) this.type(this.draft.slice(0, -1)) },
+  space() { if (this.commitPrediction() && this.draft) this.type(this.draft + ' ') },
+  erase() {
+    if (this.t9Code) {
+      this.t9Code = this.t9Code.slice(0,-1)
+      this.updatePrediction()
+    } else if (this.draft) this.type(this.draft.slice(0, -1))
+  },
   sendPress() {
     this.feedback('send', () => {
-      if (this.ready && this.ask(this.draft.trim(), this.fresh)) this.type('')
+      if (this.ready && this.commitPrediction() && this.ask(this.draft.trim(), this.fresh)) this.type('')
     })
   },
 
   ask(text, fresh) {
     if (this.busy || !text) return false
     this.busy = true
+    this.tab = 'chat'
     this.revealed = 0
     this.expected = 0
     this.completed = 0
@@ -438,6 +634,7 @@ export default {
     this.current = { q: text, a: '', model: this.modelName, error: false }
     if (fresh) this.turns = []
     this.turns = this.turns.slice(-9).concat(this.current)
+    this.updateHistory()
     this.latest()
     this.save()
     this.arm(135000)
@@ -552,6 +749,11 @@ export default {
     else if (this.canNext) this.showTurn(this.index + 1)
   },
   swipe(e) {
+    if (this.screen === 'home' && this.tab === 'dialogs') {
+      if (e.direction === 'up' || e.direction === 'left') this.historyNext()
+      else if (e.direction === 'down' || e.direction === 'right') this.historyPrev()
+      return
+    }
     if (this.screen !== 'chat') return
     if (e.direction === 'up' || e.direction === 'left') this.next()
     else if (e.direction === 'down' || e.direction === 'right') this.prev()
@@ -571,13 +773,13 @@ text { position: absolute; font-family: ru; color: #F6F0FF; text-align: center; 
 .halo { position: absolute; border-radius: 120px; }
 .one { left: -126px; top: -99px; width: 246px; height: 246px; background-color: #30234E; }
 .two { left: 367px; top: 220px; width: 230px; height: 230px; background-color: #152B42; }
-.hero { position: absolute; left: 192px; top: 41px; width: 82px; height: 82px; border-radius: 30px; background-color: #2A2041; }
-.flower { position: absolute; left: 204px; top: 52px; width: 58px; height: 57px; animation-name: orbit; animation-duration: 14000ms; animation-iteration-count: infinite; animation-timing-function: linear; }
+.hero { position: absolute; left: 175px; top: 46px; width: 116px; height: 116px; border-radius: 52px; background-color: #2A2041; }
+.flower { position: absolute; left: 186px; top: 57px; width: 94px; height: 94px; animation-name: orbit; animation-duration: 14000ms; animation-iteration-count: infinite; animation-timing-function: linear; }
 @keyframes orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-.title { left: 79px; top: 128px; width: 308px; height: 46px; font-size: 37px; font-weight: bold; }
-.model { left: 90px; top: 181px; width: 138px; height: 40px; font-size: 21px; border-radius: 20px; color: #E5D9FF; background-color: #342751; }
-.dot { position: absolute; left: 244px; top: 196px; width: 12px; height: 12px; border-radius: 6px; }
-.status { left: 260px; top: 181px; width: 119px; height: 40px; font-size: 20px; color: #D8E9DF; text-align: left; }
+.title { left: 79px; top: 163px; width: 308px; height: 46px; font-size: 37px; font-weight: bold; }
+.model { left: 90px; top: 212px; width: 138px; height: 40px; font-size: 21px; border-radius: 20px; color: #E5D9FF; background-color: #342751; }
+.dot { position: absolute; left: 244px; top: 227px; width: 12px; height: 12px; border-radius: 6px; }
+.status { left: 260px; top: 212px; width: 119px; height: 40px; font-size: 20px; color: #D8E9DF; text-align: left; }
 .ask { left: 40px; top: 237px; width: 386px; height: 65px; border-radius: 33px; font-size: 28px; font-weight: bold; background-color: #C6B4FF; color: #24133F; }
 .tile { position: absolute; background-color: #272336; border-radius: 28px; }
 .recent { left: 76px; top: 316px; width: 152px; height: 88px; border-radius: 28px; }
@@ -592,9 +794,9 @@ text { position: absolute; font-family: ru; color: #F6F0FF; text-align: center; 
 .prompt-hit { position: absolute; left: 79px; top: 62px; width: 308px; height: 58px; background-color: rgba(0,0,0,0); }
 .question { left: 96px; width: 274px; height: 28px; font-size: 22px; color: #F5EBFF; }
 .second { top: 90px; }
-.answer-card { position: absolute; left: 42px; top: 122px; width: 382px; height: 252px; border-radius: 35px; background-color: #242135; }
+.answer-card { position: absolute; left: 56px; top: 122px; width: 354px; height: 252px; border-radius: 35px; background-color: #242135; }
 .answer-label { left: 74px; top: 124px; width: 260px; height: 25px; font-size: 19px; color: #C6B4FF; text-align: left; }
-.line { left: 58px; width: 350px; height: 26px; font-size: 22px; color: #F6F0FF; text-align: left; }
+.line { left: 60px; width: 346px; height: 26px; font-size: 22px; color: #F6F0FF; text-align: left; }
 .l1 { top: 150px; }
 .l2 { top: 175px; }
 .l3 { top: 200px; }
@@ -603,8 +805,8 @@ text { position: absolute; font-family: ru; color: #F6F0FF; text-align: center; 
 .l6 { top: 275px; }
 .l7 { top: 300px; }
 .l8 { top: 325px; }
-.scroll-track { position: absolute; left: 411px; top: 158px; width: 4px; height: 170px; background-color: #494258; border-radius: 2px; }
-.scroll-thumb { position: absolute; left: 410px; width: 6px; height: 38px; background-color: #C6B4FF; border-radius: 3px; }
+.scroll-track { position: absolute; left: 403px; top: 158px; width: 4px; height: 170px; background-color: #494258; border-radius: 2px; }
+.scroll-thumb { position: absolute; left: 402px; width: 6px; height: 38px; background-color: #C6B4FF; border-radius: 3px; }
 .pager { left: 134px; top: 351px; width: 198px; height: 27px; font-size: 18px; color: #C8BFDF; }
 .arrow { top: 342px; width: 58px; height: 38px; color: #BDAAFF; font-size: 26px; font-weight: bold; }
 .left { left: 77px; }
@@ -612,7 +814,7 @@ text { position: absolute; font-family: ru; color: #F6F0FF; text-align: center; 
 .back { left: 108px; top: 381px; width: 49px; height: 48px; border-radius: 24px; background-color: #302B3D; font-size: 29px; }
 .plus { left: 309px; top: 381px; width: 49px; height: 48px; border-radius: 24px; background-color: #302B3D; font-size: 29px; }
 .reply { left: 162px; top: 381px; width: 142px; height: 49px; border-radius: 25px; font-size: 22px; color: #24133F; background-color: #C6B4FF; }
-.kb-back { left: 179px; top: 27px; width: 108px; height: 35px; font-size: 20px; color: #C6B4FF; }
+.kb-back { left: 130px; top: 29px; width: 91px; height: 33px; font-size: 20px; color: #C6B4FF; }
 .input-card { position: absolute; left: 81px; top: 64px; width: 304px; height: 58px; background-color: #272336; border-radius: 26px; }
 .draft-top { left: 93px; top: 64px; width: 244px; height: 26px; font-size: 21px; text-align: left; }
 .draft { left: 93px; width: 244px; height: 28px; font-size: 21px; text-align: left; }
@@ -625,4 +827,33 @@ text { position: absolute; font-family: ru; color: #F6F0FF; text-align: center; 
 .del { left: 351px; top: 314px; width: 68px; height: 47px; font-size: 19px; border-radius: 23px; background-color: #44375B; }
 .send { left: 103px; top: 367px; width: 260px; height: 55px; border-radius: 32px; font-size: 27px; font-weight: bold; }
 .flash.ask, .flash.model, .flash.back, .flash.reply, .flash.plus, .flash.send { color: #FFFFFF; background-color: rgba(255,255,255,0.35); }
+
+.home-content { position: absolute; left: 0px; top: 0px; width: 466px; height: 466px; }
+.ask-field, .ask-hit { position: absolute; left: 47px; top: 264px; width: 372px; height: 62px; border-radius: 31px; }
+.ask-field { background-color: #39304D; }
+.ask-hit { background-color: rgba(0,0,0,0); }
+.ask-flower { position: absolute; left: 65px; top: 280px; width: 29px; height: 29px; }
+.ask-text { left: 94px; top: 272px; width: 277px; height: 44px; font-size: 25px; color: #E5D9FF; }
+.ask-arrow { left: 372px; top: 272px; width: 34px; height: 44px; font-size: 26px; border-radius: 21px; background-color: #C6B4FF; color: #24133F; }
+.nav-pill { position: absolute; left: 83px; top: 337px; width: 300px; height: 64px; border-radius: 32px; background-color: #30283F; }
+.nav-item { top: 344px; width: 96px; height: 50px; border-radius: 25px; font-size: 18px; font-weight: bold; }
+.nav-chat { left: 87px; }
+.nav-dialogs { left: 185px; }
+.nav-ideas { left: 283px; }
+.tab-title { left: 122px; top: 66px; width: 222px; height: 42px; font-size: 30px; font-weight: bold; color: #E5D9FF; }
+.tab-flower { position: absolute; left: 215px; top: 32px; width: 36px; height: 36px; }
+.tab-card { left: 70px; width: 326px; height: 44px; border-radius: 22px; background-color: #342C46; font-size: 22px; color: #F6F0FF; }
+.empty-history { left: 93px; top: 180px; width: 280px; height: 50px; font-size: 23px; color: #A8A3BC; }
+.hist-prev, .hist-next { top: 285px; width: 60px; height: 42px; border-radius: 21px; background-color: #44375B; font-size: 27px; color: #E5D9FF; }
+.hist-prev { left: 106px; }
+.hist-next { left: 300px; }
+.hist-counter { left: 169px; top: 287px; width: 128px; height: 38px; font-size: 20px; color: #C8BFDF; }
+.kb-mode { left: 225px; top: 29px; width: 111px; height: 33px; border-radius: 16px; background-color: #44375B; font-size: 18px; color: #E5D9FF; }
+.prediction { left: 83px; top: 125px; width: 300px; height: 30px; border-radius: 15px; background-color: #44375B; font-size: 18px; color: #E5D9FF; }
+.t9-key { width: 112px; height: 46px; border-radius: 23px; font-size: 22px; font-weight: bold; }
+.t9-lang, .t9-shift { top: 366px; width: 58px; height: 49px; border-radius: 24px; background-color: #44375B; font-size: 20px; }
+.t9-lang { left: 105px; }
+.t9-shift { left: 167px; }
+.t9-send { left: 229px; top: 366px; width: 132px; height: 49px; border-radius: 24px; font-size: 20px; font-weight: bold; }
+.flash.ask-field { background-color: rgba(255,255,255,0.28); }
 </style>
