@@ -198,7 +198,7 @@ test('T9 one press per letter, Cyrillic word candidates and space/send', () => {
   assert.equal(p.candidate(),'Привет')
   assert.equal(p.shown,'Привет|')
   p.t9Tap('0')
-  for (const digit of '422') p.t9Tap(digit)
+  for (const digit of '424') p.t9Tap(digit)
   assert.equal(p.candidate(),'как')
   p.t9Tap('0')
   for (const digit of '3342') p.t9Tap(digit)
