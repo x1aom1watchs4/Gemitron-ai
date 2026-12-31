@@ -220,9 +220,36 @@ test('Ordinary full keyboard is default, and all keys fit the 466px circle in ev
     p.setLayer(layer)
     p.keys.forEach(k=>check({...k,h:50}))
   }
-  for(const k of [{x:56,y:326,w:62,h:49},{x:121,y:326,w:65,h:49},{x:189,y:326,w:91,h:49},{x:283,y:326,w:60,h:49},{x:346,y:326,w:64,h:49},{x:119,y:380,w:228,h:51},{x:90,y:63,w:286,h:49},{x:83,y:337,w:300,h:64}]) check(k)
+  for(const k of [{x:56,y:326,w:62,h:49},{x:121,y:326,w:65,h:49},{x:189,y:326,w:91,h:49},{x:283,y:326,w:60,h:49},{x:346,y:326,w:64,h:49},{x:119,y:380,w:228,h:51},{x:90,y:63,w:286,h:49},{x:81,y:330,w:304,h:74}]) check(k)
   p.setLayer('ru')
   for(const c of 'привет') p.tap(c)
   p.sendPress(); run(110)
   assert.equal(sent.at(-1).messages.at(-1).text,'Привет')
+})
+
+test('Bottom navigation has real full-height div buttons and centered labels inside circle', () => {
+  const ui=fs.readFileSync(__dirname + '/../src/pages/index/index.ux','utf8')
+  function px(cls,prop) {
+    const rule=ui.match(new RegExp('\\.'+cls+' \\{([^}]+)\\}'))
+    assert.ok(rule,cls)
+    const value=rule[1].match(new RegExp('(?:^|;| )'+prop+': (\\d+)px'))
+    assert.ok(value,cls+' '+prop)
+    return Number(value[1])
+  }
+  const check=(x,y,w,h)=>{
+    for (const a of [x,x+w]) for (const b of [y,y+h])
+      assert.ok((a-233)**2+(b-233)**2 <= 233**2)
+  }
+  check(px('nav-pill','left'),px('nav-pill','top'),px('nav-pill','width'),px('nav-pill','height'))
+  assert.ok(px('nav-item','height')>=64)
+  assert.equal(px('nav-item','height'),px('nav-hit','height'))
+  assert.equal(px('nav-item','width'),px('nav-hit','width'))
+  assert.equal(px('nav-item','top'),px('nav-hit','top'))
+  assert.ok(px('nav-label','top')>px('nav-item','top'))
+  assert.ok(px('nav-label','top')+px('nav-label','height')<=px('nav-item','top')+px('nav-item','height'))
+  for (const id of ['chat','dialogs','ideas']) {
+    assert.ok(ui.includes('<div class="nav-item nav-'+id+'"'))
+    assert.ok(ui.includes('<div class="nav-hit nav-'+id+'" onclick="switchTab(\''+id+'\')"'))
+    check(px('nav-'+id,'left'),px('nav-item','top'),px('nav-item','width'),px('nav-item','height'))
+  }
 })
