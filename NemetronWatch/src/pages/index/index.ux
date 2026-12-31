@@ -69,12 +69,10 @@
 
     <div class="screen" if="{{screen == 'kb'}}">
       <text class="kb-back" onclick="closeKb">Назад</text>
-      <text class="kb-mode" onclick="keyboardMode">{{modeLabel}}</text>
       <div class="input-card"></div>
       <text class="draft-top">{{draftTop}}</text>
-      <text class="draft" style="top: {{draftTop ? 86 : 73}}px">{{shown}}</text>
+      <text class="draft" style="top: {{draftTop ? 85 : 74}}px">{{shown}}</text>
       <text class="clear" onclick="clearDraft">×</text>
-      <div class="home-content" if="{{layer == 'ex' || inputMode == 'full'}}">
       <text class="key" for="{{keys}}" style="left: {{$item.x}}px; top: {{$item.y}}px; width: {{$item.w}}px; background-color: {{keyPressed == $item.c ? '#BDAAFF' : '#302B3D'}}; color: {{keyPressed == $item.c ? '#24133F' : '#F6F0FF'}}" onclick="tap($item.c)">{{$item.label}}</text>
       <text class="shift" onclick="shift">{{caps ? 'ABC' : 'Aa'}}</text>
       <text class="symbols" onclick="symbols">{{layer == 'ex' ? 'АБВ' : '123'}}</text>
@@ -83,14 +81,6 @@
       <text class="del" onclick="erase">DEL</text>
       <text class="send" style="background-color: {{ready ? '#C6B4FF' : '#383244'}}; color: {{ready ? '#24133F' : '#A8A3BC'}}" onclick="sendPress">Отправить</text>
       <div class="flash send" if="{{press == 'send'}}"></div>
-      </div>
-      <div class="home-content" if="{{layer != 'ex' && inputMode != 'full'}}">
-        <text class="prediction" onclick="nextPrediction">{{predictionLabel}}</text>
-        <text class="t9-key" for="{{t9Keys}}" style="left: {{$item.x}}px; top: {{$item.y}}px; background-color: {{keyPressed == $item.c ? '#C6B4FF' : '#342C46'}}; color: {{keyPressed == $item.c ? '#24133F' : '#F6F0FF'}}" onclick="t9Tap($item.c)">{{$item.label}}</text>
-        <text class="t9-lang" onclick="language">{{languageName}}</text>
-        <text class="t9-shift" onclick="shift">{{caps ? 'ABC' : 'Aa'}}</text>
-        <text class="t9-send" style="background-color: {{ready ? '#C6B4FF' : '#383244'}}; color: {{ready ? '#24133F' : '#A8A3BC'}}" onclick="sendPress">Отправить</text>
-      </div>
     </div>
   </div>
 </template>
@@ -112,48 +102,13 @@ const IDEAS = [
   'Дай короткую разминку для мозга.',
   'Придумай загадку.'
 ]
-const T9_GROUPS = { ru: ['','.,?!','абвг','деёжз','ийкл','мноп','рсту','фхцч','шщъы','ьэюя'], en: ['','.,?!','abc','def','ghi','jkl','mno','pqrs','tuv','wxyz'] }
-const T9_WORDS = { ru: 'привет здравствуй здравствуйте приветик добрый доброе утро день вечер ночи как дела что делаешь делать делаю ты тебя тебе твоё твое твой твоя твои я мне меня мой моя мы нам нас вы вам вас он она оно они их его её ее есть нет да не ну вот это этот эта эти тот там тут где куда откуда когда почему зачем какой какая какие сколько кто кого чем чего про для или если тогда потому чтобы могу можешь можно надо нужно хочу хочешь хотел хотела спасибо пожалуйста извини извините пока хорошо отлично нормально супер класс круто плохо грустно весело рад рада интересно понятно понимаю понял поняла знаю знаешь скажи расскажи объясни покажи напиши придумай сделай помоги помогите найди посчитай реши переведи ответь спроси вопрос ответ пример текст слово слова предложение история факт факты идея идеи загадка загадку шутка шутку анекдот стих стихи сказка сказку рассказ рассказать написать читать учить учиться учёба учеба урок уроки школа класс задача задачи математика русский английский язык языки перевод число числа плюс минус умножение деление равно будет было быть стал стала сегодня завтра вчера сейчас потом скоро время час часы минут минута секунду год годы месяц неделя погода дождь снег солнце солнечно холодно тепло жарко небо голубое синий красный зелёный зеленый белый чёрный черный свет звук музыка песня фильм кино игра игры телефон компьютер приложение программа интернет сеть связь подключить подключение блютуз bluetooth экран клавиатура кнопка кнопки часы батарея заряд модель искусственный интеллект нейросеть робот помощник ассистент неметрон работает работа работать работаешь можешь умеешь умею возможности здоровье спорт отдых еда вода чай кофе молоко хлеб яблоко кошка кот собака животные птица мир земля космос планета луна звезда звёзды звезды город страна россия москва петербург друг друзья дружба семья мама папа брат сестра имя зовут лет возраст люблю нравится любимый любимая новый новая новые старый старая большой большая маленький маленькая быстро медленно больше меньше первый второй третий один два три четыре пять шесть семь восемь девять десять ноль сто тысяча помощь нужна нужен правильно неправильно верно ошибка ошибки решение результат раз ещё еще опять снова очень совсем просто только уже тоже всегда никогда иногда здесь рядом сейчас дальше дальше вместе много мало другой другое другой такой такая такие самый самая самые приветствую доброго вечера утром вечером ночью приятного аппетита хорошего дня спокойной ночи поздравляю праздник день рождения удачи успехов замечательно прекрасно неплохо слушай ответишь ответил отвечаешь отвечать сделано готов готово готова готовый открывай открой закрой настрой настройка настройки включи выключи включить выключить обновить обновление версия скачать установить установи отправь получи сообщение сообщения диалог диалоги история истории запрос запросы онлайн офлайн звук громкость яркость цвет цветок фиолетовый фиолетовая лаванда символ символы буква буквы пробел отправить удалить удалить ввод предсказание словарь подсказка подсказки печатать печатаю повтори повтор вопросик подскажи совет советы интересно интересный полезный полезное объяснение объяснить разница отличие сравни сравнение выбрать выбор лучше хуже значит значение переводчик английском русском французский немецкий испанский китайский япония китай европа нидерланды амстердам россия российский погулять гулять играть играться отдыхать посоветуй предложи узнай узнал узнать научи научиться научный наука физика химия биология география история литература информатика программирование код кодить питон python джава java javascript котлин kotlin андроид android часы xiaomi watch модель модели гемини грок дипсик deepseek groq gemini неметрон неметрону часы часах телефоне телефонный карман кармане батарейка аккумулятор зарядка связь соединение сеть сообщение ответил ответила ответов ответы вопросов вопросами пожалуйста благодарю понятно ясное ясный понятно понятно'.split(' '), en: 'hello hi hey good morning afternoon evening night how are you doing fine well thanks thank please yes no what why where when which who can could would should tell me about explain help write show find make create calculate translate answer question idea ideas weather today tomorrow yesterday time date day week month year phone watch computer internet app model assistant artificial intelligence robot chat history keyboard message messages hello world my name is your name nice meet goodbye see later great okay cool awesome sad happy tired fun interesting know think want need more less best better first second new old one two three four five six seven eight nine ten zero math plus minus multiply divide number numbers language english russian learn school code programming python java android xiaomi nemetron gemini deepseek groq battery charge connect bluetooth screen setting settings work works working play game music song movie book read story joke fact facts space earth sun moon stars city country friend family cat dog food water coffee tea apple blue red green white black purple flower please again next previous send delete clear type word words'.split(' ') }
-function wordCode(word, lang) {
-  return word.split('').map(c => {
-    for (let i = 2; i < 10; i++) if (T9_GROUPS[lang][i].indexOf(c) >= 0) return String(i)
-    return '-'
-  }).join('')
-}
-const T9_INDEX = {}
-Object.keys(T9_WORDS).forEach(lang => {
-  const seen = {}
-  T9_INDEX[lang] = T9_WORDS[lang].filter(word => {
-    if (seen[word]) return false
-    seen[word] = true
-    return true
-  }).map(word => ({ word, code: wordCode(word, lang) }))
-})
-function predictions(code, lang) {
-  if (!code) return []
-  const exact = [], prefix = []
-  T9_INDEX[lang].forEach(row => {
-    if (row.code === code) exact.push(row.word)
-    else if (row.code.indexOf(code) === 0) prefix.push(row.word)
-  })
-  return exact.concat(prefix).slice(0, 12)
-}
-function t9KeysOf(lang) {
-  const keys = []
-  for (let i = 0; i < 12; i++) {
-    const c = i < 9 ? String(i+1) : ['symbols','0','delete'][i-9]
-    const label = i < 9 ? c + ' ' + T9_GROUPS[lang][i+1].toUpperCase() : ['123','0 Пробел','DEL'][i-9]
-    keys.push({ c, label, x: 59 + (i % 3)*116, y: 160 + Math.floor(i/3)*49, w:112, h:46 })
-  }
-  return keys
-}
 function keysOf(name, caps) {
   const keys = []
   LAYERS[name].forEach((row, r) => {
-    const pitch = Math.min(51, Math.floor((r === 0 ? 376 : 414) / row.length))
+    const pitch = Math.min(60, Math.floor([392,432,432,388][r] / row.length))
     const start = Math.round((466 - pitch * row.length) / 2)
     row.split('').forEach((c, i) => keys.push({
-      c, label: caps ? c.toUpperCase() : c, x: start + pitch*i, y: 124 + r*47, w: pitch - 3
+      c, label: caps ? c.toUpperCase() : c, x: start + pitch*i, y: 116 + r*52, w: pitch - 2
     }))
   })
   return keys
@@ -272,7 +227,6 @@ export default {
     screen: 'home', tab: 'chat', press: '', online: false, busy: false,
     historyItems: [], historyPage: 0, historyMore: false, historyLabel: '',
     ideaItems: ['Идея на сегодня','Удивительный факт','Разминка для мозга','Загадка'].map((label,i) => ({label,i,y:112+i*46})),
-    inputMode: 'predict', modeLabel: 'T9', t9Keys: t9KeysOf('ru'), t9Code: '', predictionLabel: 'Подсказки T9',
     modelName: MODELS[0].n, shortModel: 'Gemini', layer: 'ru', keys: keysOf('ru', false), caps: false, languageName: 'RU', keyPressed: '',
     draft: '', draftTop: '', shown: 'Введите вопрос', ready: false,
     heading: '', q1: '', q2: '', line1: '', line2: '', line3: '', line4: '', line5: '', line6: '', line7: '', line8: '', expanded: false, multiPage: false, scrollTop: 158,
@@ -327,7 +281,6 @@ export default {
     clearTimeout(this.pressTimer)
     clearTimeout(this.printTimer)
     clearTimeout(this.keyTimer)
-    clearTimeout(this.multiTimer)
     this.conn.onopen = this.conn.onclose = this.conn.onerror = this.conn.onmessage = null
   },
 
@@ -481,102 +434,17 @@ export default {
     this.previous = this.screen
     this.screen = 'kb'
     this.fresh = false
-    this.renderDraft()
+    this.type(this.draft)
   },
-  closeKb() { this.resetMulti(); this.screen = this.previous || 'home' },
-  resetMulti() {
-    clearTimeout(this.multiTimer)
-    this.multiKey = ''
-    this.multiIndex = 0
-  },
-  resetPrediction() {
-    this.t9Code = ''
-    this.options = []
-    this.optionIndex = 0
-    this.predictionLabel = this.inputMode === 'multi' ? 'Повторяйте нажатия' : 'Подсказки T9'
-  },
+  closeKb() { this.screen = this.previous || 'home' },
   type(text) {
-    this.resetMulti()
-    this.resetPrediction()
     this.draft = text.slice(0, 200)
-    this.renderDraft()
-  },
-  langCode() { return this.languageName === 'RU' ? 'ru' : 'en' },
-  candidate() {
-    const word = (this.options || [])[this.optionIndex || 0] || ''
-    if (!word) return ''
-    return this.caps ? word.toUpperCase() : !this.draft ? word[0].toUpperCase() + word.slice(1) : word
-  },
-  renderDraft() {
-    const pending = this.candidate()
-    const preview = (this.draft + (this.t9Code ? pending || this.t9Code : '')).slice(0,200)
-    this.ready = !!preview.trim() && (!this.t9Code || !!pending)
-    const rows = preview ? wrap(preview + '|', 1050) : []
+    this.ready = !!this.draft.trim()
+    const rows = this.draft ? wrap(this.draft + '|', 1020) : []
     this.shown = rows.length ? rows[rows.length-1] : 'Введите вопрос'
     this.draftTop = rows.length > 1 ? (rows.length > 2 ? '…' : '') + rows[rows.length-2] : ''
   },
   clearDraft() { this.type('') },
-  updatePrediction() {
-    this.options = predictions(this.t9Code, this.langCode()).filter(word => word.length + this.draft.length <= 200)
-    this.optionIndex = 0
-    this.showPrediction()
-  },
-  showPrediction() {
-    const word = this.candidate()
-    this.predictionLabel = this.t9Code
-      ? word ? word + '  ' + ((this.optionIndex || 0)+1) + '/' + this.options.length + ' >' : 'Нет слова: режим АБВ'
-      : this.inputMode === 'multi' ? 'Повторяйте нажатия' : 'Подсказки T9'
-    this.renderDraft()
-  },
-  nextPrediction() {
-    if (!this.t9Code || !this.options || this.options.length < 2) return
-    this.optionIndex = (this.optionIndex+1) % this.options.length
-    this.showPrediction()
-  },
-  commitPrediction() {
-    if (!this.t9Code) return true
-    const word = this.candidate()
-    if (!word) return false
-    this.type(this.draft + word)
-    return true
-  },
-  keyboardMode() {
-    // An unresolved numeric sequence is not sent as a word. Use multi-tap to enter it.
-    if (!this.commitPrediction()) this.resetPrediction()
-    this.resetMulti()
-    if (this.layer === 'ex') this.setLayer(this.langCode())
-    else this.inputMode = this.inputMode === 'predict' ? 'multi' : this.inputMode === 'multi' ? 'full' : 'predict'
-    this.modeLabel = this.inputMode === 'predict' ? 'T9' : this.inputMode === 'multi' ? 'АБВ' : 'Полная'
-    this.resetPrediction()
-    this.renderDraft()
-  },
-  t9Tap(c) {
-    this.keyPressed = c
-    clearTimeout(this.keyTimer)
-    this.keyTimer = setTimeout(() => { this.keyPressed = '' }, 100)
-    if (c === '0') { this.space(); return }
-    if (c === 'delete') { this.erase(); return }
-    if (c === 'symbols') { this.symbols(); return }
-    if (this.inputMode === 'predict' && c !== '1') {
-      if (this.draft.length + this.t9Code.length >= 200) return
-      this.resetMulti()
-      this.t9Code += c
-      this.updatePrediction()
-      return
-    }
-    if (!this.commitPrediction()) return
-    const chars = T9_GROUPS[this.langCode()][Number(c)]
-    if (!chars) return
-    const repeat = this.multiKey === c && this.draft.length > 0
-    const pos = repeat ? (this.multiIndex+1) % chars.length : 0
-    const prefix = repeat ? this.draft.slice(0,-1) : this.draft
-    if (prefix.length >= 200) return
-    const ch = this.caps || !prefix ? chars[pos].toUpperCase() : chars[pos]
-    this.type(prefix + ch)
-    this.multiKey = c
-    this.multiIndex = pos
-    this.multiTimer = setTimeout(() => { this.multiKey = ''; this.multiIndex = 0 }, 850)
-  },
   tap(c) {
     if (!c) return
     this.keyPressed = c
@@ -589,36 +457,22 @@ export default {
     this.keys = keysOf(name, this.caps)
   },
   shift() {
-    this.resetMulti()
     this.caps = !this.caps
     this.keys = keysOf(this.layer, this.caps)
-    this.showPrediction()
   },
   symbols() {
-    if (!this.commitPrediction()) return
-    this.resetMulti()
-    if (this.layer === 'ex') this.setLayer(this.langCode())
+    if (this.layer === 'ex') this.setLayer(this.languageName === 'RU' ? 'ru' : 'en')
     else this.setLayer('ex')
   },
   language() {
-    if (!this.commitPrediction()) return
-    this.resetMulti()
     this.languageName = this.languageName === 'RU' ? 'EN' : 'RU'
-    this.setLayer(this.langCode())
-    this.t9Keys = t9KeysOf(this.langCode())
-    this.resetPrediction()
-    this.renderDraft()
+    this.setLayer(this.languageName === 'RU' ? 'ru' : 'en')
   },
-  space() { if (this.commitPrediction() && this.draft) this.type(this.draft + ' ') },
-  erase() {
-    if (this.t9Code) {
-      this.t9Code = this.t9Code.slice(0,-1)
-      this.updatePrediction()
-    } else if (this.draft) this.type(this.draft.slice(0, -1))
-  },
+  space() { if (this.draft) this.type(this.draft + ' ') },
+  erase() { if (this.draft) this.type(this.draft.slice(0, -1)) },
   sendPress() {
     this.feedback('send', () => {
-      if (this.ready && this.commitPrediction() && this.ask(this.draft.trim(), this.fresh)) this.type('')
+      if (this.ready && this.ask(this.draft.trim(), this.fresh)) this.type('')
     })
   },
 
@@ -814,18 +668,18 @@ text { position: absolute; font-family: ru; color: #F6F0FF; text-align: center; 
 .back { left: 108px; top: 381px; width: 49px; height: 48px; border-radius: 24px; background-color: #302B3D; font-size: 29px; }
 .plus { left: 309px; top: 381px; width: 49px; height: 48px; border-radius: 24px; background-color: #302B3D; font-size: 29px; }
 .reply { left: 162px; top: 381px; width: 142px; height: 49px; border-radius: 25px; font-size: 22px; color: #24133F; background-color: #C6B4FF; }
-.kb-back { left: 130px; top: 29px; width: 91px; height: 33px; font-size: 20px; color: #C6B4FF; }
-.input-card { position: absolute; left: 81px; top: 64px; width: 304px; height: 58px; background-color: #272336; border-radius: 26px; }
-.draft-top { left: 93px; top: 64px; width: 244px; height: 26px; font-size: 21px; text-align: left; }
-.draft { left: 93px; width: 244px; height: 28px; font-size: 21px; text-align: left; }
-.clear { left: 341px; top: 77px; width: 33px; height: 32px; border-radius: 16px; background-color: #41394F; font-size: 23px; }
-.key { position: absolute; height: 44px; border-radius: 17px; font-size: 27px; }
-.shift { left: 43px; top: 314px; width: 66px; height: 47px; font-size: 20px; border-radius: 23px; background-color: #44375B; }
-.symbols { left: 113px; top: 314px; width: 67px; height: 47px; font-size: 20px; border-radius: 23px; background-color: #44375B; }
-.space { left: 184px; top: 314px; width: 99px; height: 47px; font-size: 19px; border-radius: 23px; background-color: #302B3D; }
-.lang { left: 287px; top: 314px; width: 60px; height: 47px; font-size: 19px; border-radius: 23px; background-color: #44375B; }
-.del { left: 351px; top: 314px; width: 68px; height: 47px; font-size: 19px; border-radius: 23px; background-color: #44375B; }
-.send { left: 103px; top: 367px; width: 260px; height: 55px; border-radius: 32px; font-size: 27px; font-weight: bold; }
+.kb-back { left: 179px; top: 26px; width: 108px; height: 35px; font-size: 22px; color: #C6B4FF; }
+.input-card { position: absolute; left: 90px; top: 63px; width: 286px; height: 49px; background-color: #272336; border-radius: 24px; }
+.draft-top { left: 101px; top: 63px; width: 220px; height: 23px; font-size: 20px; text-align: left; }
+.draft { left: 101px; width: 220px; height: 26px; font-size: 20px; text-align: left; }
+.clear { left: 331px; top: 69px; width: 36px; height: 36px; border-radius: 18px; background-color: #41394F; font-size: 25px; }
+.key { position: absolute; height: 50px; border-radius: 15px; font-size: 30px; }
+.shift { left: 56px; top: 326px; width: 62px; height: 49px; font-size: 23px; border-radius: 23px; background-color: #44375B; }
+.symbols { left: 121px; top: 326px; width: 65px; height: 49px; font-size: 21px; border-radius: 23px; background-color: #44375B; }
+.space { left: 189px; top: 326px; width: 91px; height: 49px; font-size: 21px; border-radius: 23px; background-color: #302B3D; }
+.lang { left: 283px; top: 326px; width: 60px; height: 49px; font-size: 23px; border-radius: 23px; background-color: #44375B; }
+.del { left: 346px; top: 326px; width: 64px; height: 49px; font-size: 21px; border-radius: 23px; background-color: #44375B; }
+.send { left: 119px; top: 380px; width: 228px; height: 51px; border-radius: 26px; font-size: 27px; font-weight: bold; }
 .flash.ask, .flash.model, .flash.back, .flash.reply, .flash.plus, .flash.send { color: #FFFFFF; background-color: rgba(255,255,255,0.35); }
 
 .home-content { position: absolute; left: 0px; top: 0px; width: 466px; height: 466px; }
@@ -848,12 +702,5 @@ text { position: absolute; font-family: ru; color: #F6F0FF; text-align: center; 
 .hist-prev { left: 106px; }
 .hist-next { left: 300px; }
 .hist-counter { left: 169px; top: 287px; width: 128px; height: 38px; font-size: 20px; color: #C8BFDF; }
-.kb-mode { left: 225px; top: 29px; width: 111px; height: 33px; border-radius: 16px; background-color: #44375B; font-size: 18px; color: #E5D9FF; }
-.prediction { left: 83px; top: 125px; width: 300px; height: 30px; border-radius: 15px; background-color: #44375B; font-size: 18px; color: #E5D9FF; }
-.t9-key { width: 112px; height: 46px; border-radius: 23px; font-size: 22px; font-weight: bold; }
-.t9-lang, .t9-shift { top: 366px; width: 58px; height: 49px; border-radius: 24px; background-color: #44375B; font-size: 20px; }
-.t9-lang { left: 105px; }
-.t9-shift { left: 167px; }
-.t9-send { left: 229px; top: 366px; width: 132px; height: 49px; border-radius: 24px; font-size: 20px; font-weight: bold; }
 .flash.ask-field { background-color: rgba(255,255,255,0.28); }
 </style>
