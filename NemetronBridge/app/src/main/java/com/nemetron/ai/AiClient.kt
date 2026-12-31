@@ -10,8 +10,8 @@ import java.util.concurrent.TimeUnit
 class AiClient(private val store: SecureStore) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .callTimeout(75, TimeUnit.SECONDS)
+        .readTimeout(110, TimeUnit.SECONDS)
+        .callTimeout(120, TimeUnit.SECONDS)
         .build()
     private val base = "https://generativelanguage.googleapis.com/v1beta"
     val defaultModel = "gemini-3.6-flash"
@@ -51,7 +51,60 @@ class AiClient(private val store: SecureStore) {
     fun generate(messages: JSONArray, provider: String, model: String): String {
         return when (provider) {
             "groq" -> generateGroq(messages, model)
+            "deepseek" -> generateDeepSeek(messages)
             else -> generate(messages)
+        }
+    }
+
+    fun testDeepSeek(): String {
+        val key = store.getDeepSeekKey() ?: throw IOException("Добавьте DeepSeek API Key")
+        val req = Request.Builder().url("https://api.deepseek.com/user/balance")
+            .header("Authorization", "Bearer $key").build()
+        http.newCall(req).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IOException(deepSeekError(response.code))
+            val json = JSONObject(raw)
+            val balances = json.optJSONArray("balance_infos") ?: JSONArray()
+            val summary = (0 until balances.length()).mapNotNull { i ->
+                balances.optJSONObject(i)?.let { b -> b.optString("total_balance") + " " + b.optString("currency") }
+            }.joinToString(", ")
+            return if (json.optBoolean("is_available")) "Ключ принят. Баланс: " + summary
+                else "Ключ принят, но баланс недоступен: " + summary
+        }
+    }
+
+    private fun deepSeekError(code: Int): String = when (code) {
+        401, 403 -> "DeepSeek отклонил API-ключ или доступ (HTTP $code)"
+        402 -> "Недостаточно средств на балансе DeepSeek (HTTP 402)"
+        429 -> "Достигнут лимит запросов DeepSeek (HTTP 429)"
+        503 -> "DeepSeek временно недоступен (HTTP 503)"
+        else -> "Ошибка DeepSeek API: HTTP $code"
+    }
+
+    private fun generateDeepSeek(messages: JSONArray): String {
+        val key = store.getDeepSeekKey() ?: throw IOException("Добавьте DeepSeek API Key на телефоне")
+        val chat = JSONArray().put(JSONObject().put("role", "system")
+            .put("content", "Ты Nemetron AI, полезный ассистент. Отвечай на языке пользователя. Давай понятные, безопасные ответы соразмерно вопросу."))
+        for (i in 0 until messages.length()) {
+            val item = messages.getJSONObject(i)
+            val text = item.optString("text")
+            if (text.isNotBlank()) chat.put(JSONObject()
+                .put("role", if (item.optString("role") == "user") "user" else "assistant").put("content", text))
+        }
+        if (chat.length() <= 1) throw IOException("Вопрос пустой")
+        val body = JSONObject().put("model", "deepseek-flash").put("messages", chat)
+            .put("thinking", JSONObject().put("type", "disabled"))
+            .put("max_tokens", 3072).put("stream", false)
+        val req = Request.Builder().url("https://api.deepseek.com/chat/completions")
+            .header("Authorization", "Bearer $key")
+            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+        http.newCall(req).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IOException(deepSeekError(response.code))
+            val result = JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)
+                ?.optJSONObject("message")?.optString("content").orEmpty().trim()
+            if (result.isBlank() || result == "null") throw IOException("DeepSeek не вернул текст ответа")
+            return result
         }
     }
 
@@ -62,7 +115,7 @@ class AiClient(private val store: SecureStore) {
 
     private fun generateGroq(messages: JSONArray, model: String): String {
         val key = store.getGroqKey() ?: throw IOException("Добавьте Groq API Key в приложении на телефоне")
-        val chat = JSONArray().put(JSONObject().put("role", "system").put("content", "Ты Nemetron AI — краткий и полезный ассистент. Отвечай на русском, если пользователь пишет по-русски."))
+        val chat = JSONArray().put(JSONObject().put("role", "system").put("content", "Ты Nemetron AI — понятный и полезный ассистент. При необходимости отвечай подробно, соразмерно вопросу. Отвечай на русском, если пользователь пишет по-русски."))
         for (i in 0 until messages.length()) {
             val item = messages.getJSONObject(i)
             val text = item.optString("text")
@@ -70,7 +123,7 @@ class AiClient(private val store: SecureStore) {
         }
         if (chat.length() <= 1) throw IOException("Вопрос пустой")
         val body = JSONObject().put("model", model.ifBlank { "openai/gpt-oss-20b" }).put("messages", chat)
-            .put("max_tokens", 1024).put("temperature", 0.7).put("stream", false)
+            .put("max_tokens", 3072).put("temperature", 0.7).put("stream", false)
         val req = Request.Builder().url("https://api.groq.com/openai/v1/chat/completions")
             .header("Authorization", "Bearer $key").header("Content-Type", "application/json")
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
@@ -107,7 +160,7 @@ class AiClient(private val store: SecureStore) {
         if (contents.length() == 0) throw IOException("Вопрос пустой")
         val body = JSONObject()
             .put("contents", contents)
-            .put("generationConfig", JSONObject().put("maxOutputTokens", 1024))
+            .put("generationConfig", JSONObject().put("maxOutputTokens", 3072))
         val req = request("$base/models/$defaultModel:generateContent")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()

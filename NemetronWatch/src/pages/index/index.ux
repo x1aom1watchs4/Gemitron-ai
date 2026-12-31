@@ -1,57 +1,85 @@
 <template>
   <div class="root" onswipe="swipe">
-    <image class="full" src="/common/bubbles/bg.png"></image>
-    <div class="full" if="{{screen == 'home'}}">
-      <image class="full" src="/common/orbit.png"></image>
-      <div class="dot" style="background-color: {{online ? '#0AAA85' : '#8993BD'}}"></div>
-      <text class="model">{{modelName}}</text>
-      <image class="flower" src="/common/bubbles/flower.png"></image>
-      <text class="title">Nemetron</text>
-      <text class="ask">{{busy ? 'К ответу' : 'Задать вопрос'}}</text>
-      <text class="idea">Идея</text>
-      <text class="history">Чат</text>
-      <div class="zone pick" onclick="cycleModel"></div>
-      <div class="zone compose" onclick="compose"></div>
-      <div class="zone surprise" onclick="quick"></div>
-      <div class="zone recent" onclick="recent"></div>
-      <div class="flash compose" if="{{press == 'write'}}"></div>
-      <div class="flash surprise" if="{{press == 'idea'}}"></div>
-      <div class="flash recent" if="{{press == 'chat'}}"></div>
-      <div class="flash pick" if="{{press == 'model'}}"></div>
+    <div class="screen" if="{{screen == 'home'}}">
+      <div class="halo one"></div>
+      <div class="halo two"></div>
+      <div class="home-content" if="{{tab == 'chat'}}">
+        <div class="hero"></div>
+        <image class="flower" src="/common/bubbles/flower.png"></image>
+        <text class="title">Nemetron</text>
+        <text class="model" onclick="cycleModel">{{shortModel}}</text>
+        <div class="dot" style="background-color: {{online ? '#83E0AE' : '#A8A3BC'}}"></div>
+        <text class="status">{{online ? 'Онлайн' : 'Нет связи'}}</text>
+        <div class="ask-field"></div>
+        <image class="ask-flower" src="/common/bubbles/flower.png"></image>
+        <text class="ask-text">{{busy ? 'К ответу' : 'Спроси что угодно'}}</text>
+        <text class="ask-arrow">&gt;</text>
+        <div class="ask-hit" onclick="compose"></div>
+        <div class="flash ask-field" if="{{press == 'write'}}"></div>
+        <div class="flash model" if="{{press == 'model'}}"></div>
+      </div>
+      <div class="home-content" if="{{tab == 'dialogs'}}">
+        <text class="tab-title">Диалоги</text>
+        <text class="empty-history" if="{{!historyItems.length}}">Пока нет диалогов</text>
+        <text class="tab-card" for="{{historyItems}}" style="top: {{$item.y}}px" onclick="openHistory($item.i)">{{$item.label}}</text>
+        <text class="hist-prev" if="{{historyPage > 0}}" onclick="historyPrev">&lt;</text>
+        <text class="hist-next" if="{{historyMore}}" onclick="historyNext">&gt;</text>
+        <text class="hist-counter" if="{{historyItems.length}}">{{historyLabel}}</text>
+      </div>
+      <div class="home-content" if="{{tab == 'ideas'}}">
+        <image class="tab-flower" src="/common/bubbles/flower.png"></image>
+        <text class="tab-title">Идея ИИ</text>
+        <text class="tab-card" for="{{ideaItems}}" style="top: {{$item.y}}px" onclick="askIdea($item.i)">{{$item.label}}</text>
+      </div>
+      <div class="nav-pill"></div>
+      <text class="nav-item nav-chat" style="background-color: {{tab == 'chat' ? '#C6B4FF' : '#30283F'}}; color: {{tab == 'chat' ? '#24133F' : '#E5D9FF'}}" onclick="switchTab('chat')">Чат</text>
+      <text class="nav-item nav-dialogs" style="background-color: {{tab == 'dialogs' ? '#C6B4FF' : '#30283F'}}; color: {{tab == 'dialogs' ? '#24133F' : '#E5D9FF'}}" onclick="switchTab('dialogs')">Диалоги</text>
+      <text class="nav-item nav-ideas" style="background-color: {{tab == 'ideas' ? '#C6B4FF' : '#30283F'}}; color: {{tab == 'ideas' ? '#24133F' : '#E5D9FF'}}" onclick="switchTab('ideas')">Идея ИИ</text>
     </div>
 
-    <div class="full" if="{{screen == 'chat'}}">
-      <image class="full" src="/common/dialog.png"></image>
+    <div class="screen" if="{{screen == 'chat'}}">
       <image class="avatar" src="/common/bubbles/flower.png"></image>
       <text class="heading">{{heading}}</text>
-      <text class="question" style="top: {{q2 ? 86 : 100}}px">{{q1}}</text>
+      <div class="prompt"></div>
+      <text class="question" style="top: {{q2 ? 64 : 77}}px">{{q1}}</text>
       <text class="question second">{{q2}}</text>
-      <div class="zone prompt" onclick="toggleQuestion"></div>
-      <text class="line first">{{line1}}</text>
+      <div class="prompt-hit" onclick="toggleQuestion"></div>
+      <div class="answer-card"></div>
+      <text class="answer-label">{{expanded ? 'Ваш вопрос' : 'Ответ ИИ'}}</text>
+      <text class="line l1">{{line1}}</text>
       <text class="line l2">{{line2}}</text>
       <text class="line l3">{{line3}}</text>
       <text class="line l4">{{line4}}</text>
       <text class="line l5">{{line5}}</text>
+      <text class="line l6">{{line6}}</text>
+      <text class="line l7">{{line7}}</text>
+      <text class="line l8">{{line8}}</text>
+      <div class="scroll-track" if="{{multiPage}}"></div>
+      <div class="scroll-thumb" if="{{multiPage}}" style="top: {{scrollTop}}px"></div>
       <text class="pager">{{counter}}</text>
       <text class="arrow left" if="{{canPrev}}" onclick="prev">&lt;</text>
       <text class="arrow right" if="{{canNext}}" onclick="next">&gt;</text>
-      <div class="zone back" onclick="back"></div>
+      <text class="back" onclick="back">&lt;</text>
       <text class="reply" onclick="reply">{{action}}</text>
-      <div class="zone plus" onclick="newChat"></div>
+      <text class="plus" onclick="newChat">+</text>
       <div class="flash back" if="{{press == 'back'}}"></div>
       <div class="flash reply" if="{{press == 'reply'}}"></div>
       <div class="flash plus" if="{{press == 'new'}}"></div>
     </div>
 
-    <div class="full" if="{{screen == 'kb'}}">
-      <image class="full" src="/common/bubbles/kb_{{layer}}.png"></image>
-      <text class="draft">{{shown}}</text>
-      <image class="send" src="/common/bubbles/send.png" if="{{ready}}" onclick="sendPress"></image>
-      <text class="cancel" if="{{!ready}}" onclick="closeKb">Назад</text>
-      <div class="key" for="{{keys}}" style="left: {{$item.x}}px; top: {{$item.y}}px" onclick="tap($item.c)"></div>
-      <div class="zone shift" onclick="shift"></div>
-      <div class="zone space" onclick="space"></div>
-      <div class="zone del" onclick="erase"></div>
+    <div class="screen" if="{{screen == 'kb'}}">
+      <text class="kb-back" onclick="closeKb">Назад</text>
+      <div class="input-card"></div>
+      <text class="draft-top">{{draftTop}}</text>
+      <text class="draft" style="top: {{draftTop ? 85 : 74}}px">{{shown}}</text>
+      <text class="clear" onclick="clearDraft">×</text>
+      <text class="key" for="{{keys}}" style="left: {{$item.x}}px; top: {{$item.y}}px; width: {{$item.w}}px; background-color: {{keyPressed == $item.c ? '#BDAAFF' : '#302B3D'}}; color: {{keyPressed == $item.c ? '#24133F' : '#F6F0FF'}}" onclick="tap($item.c)">{{$item.label}}</text>
+      <text class="shift" onclick="shift">{{caps ? 'ABC' : 'Aa'}}</text>
+      <text class="symbols" onclick="symbols">{{layer == 'ex' ? 'АБВ' : '123'}}</text>
+      <text class="space" onclick="space">Пробел</text>
+      <text class="lang" onclick="language">{{languageName}}</text>
+      <text class="del" onclick="erase">DEL</text>
+      <text class="send" style="background-color: {{ready ? '#C6B4FF' : '#383244'}}; color: {{ready ? '#24133F' : '#A8A3BC'}}" onclick="sendPress">Отправить</text>
       <div class="flash send" if="{{press == 'send'}}"></div>
     </div>
   </div>
@@ -62,23 +90,27 @@ import interconnect from '@system.interconnect'
 import storage from '@system.storage'
 import vibrator from '@system.vibrator'
 
-const X = [[45,86,128,170,212,254,297,339,381,425],[42,85,127,171,213,256,298,340,384,427],[53,101,147,193,238,282,328,372,417]]
-const Y = [153,225,298]
+const PAGE_LINES = 8
 const LAYERS = {
-  ru: ['йцукенгшщз','фывапролдж','ячсмитьбю'],
-  ex: ['1234567890','хъэё.,?!-:',';()"/+=%@'],
-  en: ['qwertyuiop',"asdfghjkl'",'zxcvbnm,.']
+  ru: ['йцукенгш','щзхъфывап','ролджэячс','митьбюё'],
+  ex: ['12345678','90+-×÷=.,','?!:;()"/%','@#_'],
+  en: ['qwertyui','opasdfghj','klzxcvbnm',".,'"]
 }
-const NEXT = { ru: 'ex', ex: 'en', en: 'ru' }
 const IDEAS = [
   'Предложи одну интересную идею на сегодня.',
   'Расскажи удивительный факт.',
   'Дай короткую разминку для мозга.',
   'Придумай загадку.'
 ]
-function keysOf(name) {
+function keysOf(name, caps) {
   const keys = []
-  LAYERS[name].forEach((row, r) => row.split('').forEach((c, i) => keys.push({ c, x: X[r][i] - 20, y: Y[r] - 33 })))
+  LAYERS[name].forEach((row, r) => {
+    const pitch = Math.min(60, Math.floor([392,432,432,388][r] / row.length))
+    const start = Math.round((466 - pitch * row.length) / 2)
+    row.split('').forEach((c, i) => keys.push({
+      c, label: caps ? c.toUpperCase() : c, x: start + pitch*i, y: 116 + r*52, w: pitch - 2
+    }))
+  })
   return keys
 }
 
@@ -186,15 +218,18 @@ function decode(value) {
 
 const MODELS = [
   { p: 'gemini', id: 'gemini-3.6-flash', n: 'Gemini 3.6 Flash' },
-  { p: 'groq', id: 'openai/gpt-oss-20b', n: 'Groq GPT OSS 20B' }
+  { p: 'groq', id: 'openai/gpt-oss-20b', n: 'Groq GPT OSS 20B' },
+  { p: 'deepseek', id: 'deepseek-flash', n: 'DeepSeek Flash' }
 ]
 
 export default {
   private: {
-    screen: 'home', press: '', online: false, busy: false,
-    modelName: MODELS[0].n, layer: 'ru', keys: keysOf('ru'),
-    draft: '', shown: 'Введите вопрос', ready: false,
-    heading: '', q1: '', q2: '', line1: '', line2: '', line3: '', line4: '', line5: '',
+    screen: 'home', tab: 'chat', press: '', online: false, busy: false,
+    historyItems: [], historyPage: 0, historyMore: false, historyLabel: '',
+    ideaItems: ['Идея на сегодня','Удивительный факт','Разминка для мозга','Загадка'].map((label,i) => ({label,i,y:112+i*46})),
+    modelName: MODELS[0].n, shortModel: 'Gemini', layer: 'ru', keys: keysOf('ru', false), caps: false, languageName: 'RU', keyPressed: '',
+    draft: '', draftTop: '', shown: 'Введите вопрос', ready: false,
+    heading: '', q1: '', q2: '', line1: '', line2: '', line3: '', line4: '', line5: '', line6: '', line7: '', line8: '', expanded: false, multiPage: false, scrollTop: 158,
     counter: '', action: '', canNext: false, canPrev: false
   },
 
@@ -235,6 +270,7 @@ export default {
         this.turns.push({ q: row.text, a: missing ? 'Ответ не получен.' : a.text,
           model: a.model || 'Nemetron', error: missing || !!a.error })
       }
+      this.updateHistory()
       if (this.screen === 'chat' && this.turns.length) this.latest()
     } })
     this.send({ t: 'models' })
@@ -244,6 +280,7 @@ export default {
     clearTimeout(this.replyTimer)
     clearTimeout(this.pressTimer)
     clearTimeout(this.printTimer)
+    clearTimeout(this.keyTimer)
     this.conn.onopen = this.conn.onclose = this.conn.onerror = this.conn.onmessage = null
   },
 
@@ -301,6 +338,7 @@ export default {
   select(model) {
     this.model = this.models.find((m) => m.id === model.id && m.p === model.p) || this.models[0]
     this.modelName = this.model.n
+    this.shortModel = this.model.p === 'groq' ? 'Groq 20B' : this.model.p === 'deepseek' ? 'DeepSeek' : 'Gemini'
   },
 
   cycleModel() {
@@ -321,6 +359,39 @@ export default {
     vibrator.vibrate({ mode: 'short' })
   },
 
+  switchTab(tab) {
+    if (['chat','dialogs','ideas'].indexOf(tab) < 0) return
+    this.tab = tab
+    this.screen = 'home'
+    if (tab === 'dialogs') { this.historyPage = 0; this.updateHistory() }
+    vibrator.vibrate({ mode: 'short' })
+  },
+  updateHistory() {
+    const total = this.turns.length
+    const pages = Math.max(1, Math.ceil(total/3))
+    this.historyPage = Math.max(0, Math.min(this.historyPage, pages-1))
+    const start = total - 1 - this.historyPage*3
+    const rows = []
+    for (let n = 0; n < 3 && start-n >= 0; n++) {
+      const i = start-n
+      const label = wrap(display(this.turns[i].q), 1240)
+      rows.push({ i, y: 120+n*54, label: (label[0] || 'Диалог') + (label.length > 1 ? '…' : '') })
+    }
+    this.historyItems = rows
+    this.historyMore = this.historyPage + 1 < pages
+    this.historyLabel = (this.historyPage+1) + ' / ' + pages
+  },
+  historyPrev() { if (this.historyPage > 0) { this.historyPage--; this.updateHistory() } },
+  historyNext() { if (this.historyMore) { this.historyPage++; this.updateHistory() } },
+  openHistory(i) {
+    if (!this.turns[i]) return
+    this.screen = 'chat'
+    this.showTurn(i)
+  },
+  askIdea(i) {
+    if (this.busy) this.latest()
+    else if (IDEAS[i]) this.ask(IDEAS[i])
+  },
   compose() { this.feedback('write', () => this.busy ? this.latest() : this.openKb()) },
   recent() { this.feedback('chat', this.latest) },
   quick() {
@@ -369,30 +440,46 @@ export default {
   type(text) {
     this.draft = text.slice(0, 200)
     this.ready = !!this.draft.trim()
-    let width = 0
-    let i = this.draft.length
-    while (i && (width += widths[this.draft[i-1]] || 105) <= 1150) i--
-    this.shown = this.draft ? (i ? '…' : '') + this.draft.slice(i) + '|' : 'Введите вопрос'
+    const rows = this.draft ? wrap(this.draft + '|', 1020) : []
+    this.shown = rows.length ? rows[rows.length-1] : 'Введите вопрос'
+    this.draftTop = rows.length > 1 ? (rows.length > 2 ? '…' : '') + rows[rows.length-2] : ''
   },
-  tap(c) { if (c) this.type(this.draft + (this.draft ? c : c.toUpperCase())) },
+  clearDraft() { this.type('') },
+  tap(c) {
+    if (!c) return
+    this.keyPressed = c
+    clearTimeout(this.keyTimer)
+    this.keyTimer = setTimeout(() => { this.keyPressed = '' }, 100)
+    this.type(this.draft + (this.caps || !this.draft ? c.toUpperCase() : c))
+  },
+  setLayer(name) {
+    this.layer = name
+    this.keys = keysOf(name, this.caps)
+  },
   shift() {
-    this.layer = NEXT[this.layer]
-    this.keys = keysOf(this.layer)
+    this.caps = !this.caps
+    this.keys = keysOf(this.layer, this.caps)
+  },
+  symbols() {
+    if (this.layer === 'ex') this.setLayer(this.languageName === 'RU' ? 'ru' : 'en')
+    else this.setLayer('ex')
+  },
+  language() {
+    this.languageName = this.languageName === 'RU' ? 'EN' : 'RU'
+    this.setLayer(this.languageName === 'RU' ? 'ru' : 'en')
   },
   space() { if (this.draft) this.type(this.draft + ' ') },
-  erase() {
-    if (this.draft) this.type(this.draft.slice(0, -1))
-    else this.closeKb()
-  },
+  erase() { if (this.draft) this.type(this.draft.slice(0, -1)) },
   sendPress() {
     this.feedback('send', () => {
-      if (this.ask(this.draft.trim(), this.fresh)) this.type('')
+      if (this.ready && this.ask(this.draft.trim(), this.fresh)) this.type('')
     })
   },
 
   ask(text, fresh) {
     if (this.busy || !text) return false
     this.busy = true
+    this.tab = 'chat'
     this.revealed = 0
     this.expected = 0
     this.completed = 0
@@ -401,9 +488,10 @@ export default {
     this.current = { q: text, a: '', model: this.modelName, error: false }
     if (fresh) this.turns = []
     this.turns = this.turns.slice(-9).concat(this.current)
+    this.updateHistory()
     this.latest()
     this.save()
-    this.arm(95000)
+    this.arm(135000)
     const messages = []
     this.turns.slice(-4, -1).forEach((t) => {
       if (!t.error && t.a) messages.push({ role: 'user', text: t.q }, { role: 'assistant', text: t.a.slice(0, 350) })
@@ -455,27 +543,27 @@ export default {
     this.longQuestion = question.length > 2
     let body = t ? display(this.expanded ? t.q : t.a) : 'Нажмите «Написать», чтобы начать диалог.'
     if (!body) body = this.busy ? 'Думаю…' : 'Ответ не получен.'
-    this.lines = wrap(body, 1290)
-    this.pages = Math.max(1, Math.ceil(this.lines.length / 5))
+    this.lines = wrap(body, 1500)
+    this.pages = Math.max(1, Math.ceil(this.lines.length / PAGE_LINES))
     this.page = Math.min(this.page, this.pages - 1)
     this.action = this.expanded ? 'К ответу' : this.busy ? (this.index === this.turns.length - 1 ? 'Домой' : 'К ответу') : t && t.error ? 'Повтор' : 'Написать'
     const animate = t && t === this.current && t.a && !t.error && !this.expanded &&
-      this.screen === 'chat' && this.page === 0 && this.revealed < 160
+      this.screen === 'chat' && this.page === 0 && this.revealed < this.lines.slice(0, PAGE_LINES).join('').length
     if (animate) this.reveal()
     else this.paint()
   },
   reveal() {
     clearTimeout(this.printTimer)
-    this.revealed += 6
+    this.revealed += 10
     this.paint(this.revealed)
-    if (this.lines.slice(0, 5).join('').length > this.revealed) {
-      this.printTimer = setTimeout(() => this.reveal(), 45)
+    if (this.lines.slice(0, PAGE_LINES).join('').length > this.revealed) {
+      this.printTimer = setTimeout(() => this.reveal(), 32)
     }
   },
   paint(limit) {
     clearTimeout(this.printTimer)
     const line = (i) => {
-      const row = this.lines[this.page * 5 + i] || ''
+      const row = this.lines[this.page * PAGE_LINES + i] || ''
       if (limit === undefined) return row
       const visible = row.slice(0, Math.max(0, limit))
       limit -= row.length
@@ -494,6 +582,11 @@ export default {
     this.line3 = line(2)
     this.line4 = line(3)
     this.line5 = line(4)
+    this.line6 = line(5)
+    this.line7 = line(6)
+    this.line8 = line(7)
+    this.multiPage = this.pages > 1
+    this.scrollTop = 158 + Math.round(132 * this.page / Math.max(1, this.pages - 1))
   },
   toggleQuestion() {
     if (!this.longQuestion) return
@@ -510,6 +603,11 @@ export default {
     else if (this.canNext) this.showTurn(this.index + 1)
   },
   swipe(e) {
+    if (this.screen === 'home' && this.tab === 'dialogs') {
+      if (e.direction === 'up' || e.direction === 'left') this.historyNext()
+      else if (e.direction === 'down' || e.direction === 'right') this.historyPrev()
+      return
+    }
     if (this.screen !== 'chat') return
     if (e.direction === 'up' || e.direction === 'left') this.next()
     else if (e.direction === 'down' || e.direction === 'right') this.prev()
@@ -519,47 +617,90 @@ export default {
 
 <style>
 @font-face { font-family: ru; src: url('/common/bubbles/ru.ttf'); }
-text { position: absolute; font-family: ru; color: #15235C; text-align: center; lines: 1; }
-.root { width: 466px; height: 466px; background-color: #C4D0FF; }
-.full { position: absolute; left: 0px; top: 0px; width: 466px; height: 466px; }
-.zone { position: absolute; border-radius: 35px; }
-.flash { position: absolute; border-radius: 35px; background-color: rgba(255,255,255,0.38); animation-name: pulse; animation-duration: 110ms; }
-@keyframes pulse { from { opacity: 1; transform: scale(0.94); } to { opacity: 0.1; transform: scale(1); } }
-.pick { left: 113px; top: 34px; width: 240px; height: 48px; }
-.dot { position: absolute; left: 128px; top: 52px; width: 12px; height: 12px; border-radius: 6px; }
-.model { left: 142px; top: 37px; width: 174px; height: 42px; font-size: 18px; }
-.flower { position: absolute; left: 162px; top: 95px; width: 142px; height: 138px; transform-origin: 71px 69px; animation-name: orbit; animation-duration: 14000ms; animation-iteration-count: infinite; animation-timing-function: linear; }
+text { position: absolute; font-family: ru; color: #F6F0FF; text-align: center; lines: 1; }
+.root { width: 466px; height: 466px; background-color: #0E0B14; }
+.screen { position: absolute; left: 0px; top: 0px; width: 466px; height: 466px; animation-name: enter; animation-duration: 230ms; animation-timing-function: ease-out; }
+@keyframes enter { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+.zone { position: absolute; background-color: rgba(0,0,0,0); }
+.flash { position: absolute; background-color: rgba(255,255,255,0.28); animation-name: pulse; animation-duration: 110ms; }
+@keyframes pulse { from { opacity: 0.9; transform: scale(0.97); } to { opacity: 0.08; transform: scale(1); } }
+.halo { position: absolute; border-radius: 120px; }
+.one { left: -126px; top: -99px; width: 246px; height: 246px; background-color: #30234E; }
+.two { left: 367px; top: 220px; width: 230px; height: 230px; background-color: #152B42; }
+.hero { position: absolute; left: 175px; top: 46px; width: 116px; height: 116px; border-radius: 52px; background-color: #2A2041; }
+.flower { position: absolute; left: 186px; top: 57px; width: 94px; height: 94px; animation-name: orbit; animation-duration: 14000ms; animation-iteration-count: infinite; animation-timing-function: linear; }
 @keyframes orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-.title { left: 83px; top: 236px; width: 300px; height: 47px; font-size: 40px; font-weight: bold; }
-.compose { left: 80px; top: 293px; width: 306px; height: 70px; }
-.ask { left: 145px; top: 293px; width: 210px; height: 70px; font-size: 27px; color: #FFFFFF; font-weight: bold; }
-.surprise { left: 116px; top: 375px; width: 116px; height: 52px; }
-.recent { left: 239px; top: 375px; width: 111px; height: 52px; }
-.idea { left: 155px; top: 375px; width: 65px; height: 52px; font-size: 22px; }
-.history { left: 280px; top: 375px; width: 57px; height: 52px; font-size: 22px; }
-.avatar { position: absolute; left: 119px; top: 31px; width: 39px; height: 38px; }
-.heading { left: 160px; top: 29px; width: 191px; height: 42px; font-size: 20px; }
-.prompt { left: 78px; top: 79px; width: 310px; height: 74px; }
-.question { left: 94px; width: 278px; height: 31px; font-size: 24px; color: #FFFFFF; }
-.second { top: 115px; }
-.line { left: 68px; width: 330px; height: 30px; text-align: left; font-size: 24px; color: #121E45; }
-.first { top: 171px; }
-.l2 { top: 200px; }
-.l3 { top: 229px; }
-.l4 { top: 258px; }
-.l5 { top: 287px; }
-.pager { left: 141px; top: 319px; width: 184px; height: 42px; font-size: 19px; color: #4152A7; }
-.arrow { top: 312px; width: 74px; height: 53px; color: #214FEA; font-size: 29px; font-weight: bold; }
-.left { left: 72px; }
-.right { left: 320px; }
-.back { left: 107px; top: 377px; width: 54px; height: 54px; }
-.plus { left: 305px; top: 377px; width: 54px; height: 54px; }
-.reply { left: 169px; top: 377px; width: 128px; height: 54px; font-size: 22px; color: #FFFFFF; }
-.draft { left: 58px; top: 75px; width: 350px; height: 42px; font-size: 26px; }
-.cancel { left: 169px; top: 22px; width: 128px; height: 52px; font-size: 23px; }
-.send { position: absolute; left: 207px; top: 22px; width: 52px; height: 52px; }
-.key { position: absolute; width: 41px; height: 66px; }
-.shift { left: 80px; top: 340px; width: 66px; height: 68px; }
-.space { left: 150px; top: 340px; width: 170px; height: 68px; }
-.del { left: 328px; top: 340px; width: 66px; height: 68px; }
+.title { left: 79px; top: 163px; width: 308px; height: 46px; font-size: 37px; font-weight: bold; }
+.model { left: 90px; top: 212px; width: 138px; height: 40px; font-size: 21px; border-radius: 20px; color: #E5D9FF; background-color: #342751; }
+.dot { position: absolute; left: 244px; top: 227px; width: 12px; height: 12px; border-radius: 6px; }
+.status { left: 260px; top: 212px; width: 119px; height: 40px; font-size: 20px; color: #D8E9DF; text-align: left; }
+.ask { left: 40px; top: 237px; width: 386px; height: 65px; border-radius: 33px; font-size: 28px; font-weight: bold; background-color: #C6B4FF; color: #24133F; }
+.tile { position: absolute; background-color: #272336; border-radius: 28px; }
+.recent { left: 76px; top: 316px; width: 152px; height: 88px; border-radius: 28px; }
+.surprise { left: 238px; top: 316px; width: 152px; height: 88px; border-radius: 28px; }
+.tile-icon { left: 122px; top: 318px; width: 60px; height: 38px; font-size: 30px; color: #D6C6FF; }
+.idea-icon { position: absolute; left: 298px; top: 326px; width: 30px; height: 30px; }
+.history { left: 77px; top: 356px; width: 150px; height: 41px; font-size: 23px; }
+.idea { left: 239px; top: 356px; width: 150px; height: 41px; font-size: 23px; }
+.avatar { position: absolute; left: 101px; top: 34px; width: 27px; height: 27px; }
+.heading { left: 130px; top: 28px; width: 222px; height: 38px; font-size: 19px; color: #C6B4FF; }
+.prompt { position: absolute; left: 79px; top: 62px; width: 308px; height: 58px; background-color: #382750; border-radius: 24px; }
+.prompt-hit { position: absolute; left: 79px; top: 62px; width: 308px; height: 58px; background-color: rgba(0,0,0,0); }
+.question { left: 96px; width: 274px; height: 28px; font-size: 22px; color: #F5EBFF; }
+.second { top: 90px; }
+.answer-card { position: absolute; left: 56px; top: 122px; width: 354px; height: 252px; border-radius: 35px; background-color: #242135; }
+.answer-label { left: 74px; top: 124px; width: 260px; height: 25px; font-size: 19px; color: #C6B4FF; text-align: left; }
+.line { left: 60px; width: 346px; height: 26px; font-size: 22px; color: #F6F0FF; text-align: left; }
+.l1 { top: 150px; }
+.l2 { top: 175px; }
+.l3 { top: 200px; }
+.l4 { top: 225px; }
+.l5 { top: 250px; }
+.l6 { top: 275px; }
+.l7 { top: 300px; }
+.l8 { top: 325px; }
+.scroll-track { position: absolute; left: 403px; top: 158px; width: 4px; height: 170px; background-color: #494258; border-radius: 2px; }
+.scroll-thumb { position: absolute; left: 402px; width: 6px; height: 38px; background-color: #C6B4FF; border-radius: 3px; }
+.pager { left: 134px; top: 351px; width: 198px; height: 27px; font-size: 18px; color: #C8BFDF; }
+.arrow { top: 342px; width: 58px; height: 38px; color: #BDAAFF; font-size: 26px; font-weight: bold; }
+.left { left: 77px; }
+.right { left: 331px; }
+.back { left: 108px; top: 381px; width: 49px; height: 48px; border-radius: 24px; background-color: #302B3D; font-size: 29px; }
+.plus { left: 309px; top: 381px; width: 49px; height: 48px; border-radius: 24px; background-color: #302B3D; font-size: 29px; }
+.reply { left: 162px; top: 381px; width: 142px; height: 49px; border-radius: 25px; font-size: 22px; color: #24133F; background-color: #C6B4FF; }
+.kb-back { left: 179px; top: 26px; width: 108px; height: 35px; font-size: 22px; color: #C6B4FF; }
+.input-card { position: absolute; left: 90px; top: 63px; width: 286px; height: 49px; background-color: #272336; border-radius: 24px; }
+.draft-top { left: 101px; top: 63px; width: 220px; height: 23px; font-size: 20px; text-align: left; }
+.draft { left: 101px; width: 220px; height: 26px; font-size: 20px; text-align: left; }
+.clear { left: 331px; top: 69px; width: 36px; height: 36px; border-radius: 18px; background-color: #41394F; font-size: 25px; }
+.key { position: absolute; height: 50px; border-radius: 15px; font-size: 30px; }
+.shift { left: 56px; top: 326px; width: 62px; height: 49px; font-size: 23px; border-radius: 23px; background-color: #44375B; }
+.symbols { left: 121px; top: 326px; width: 65px; height: 49px; font-size: 21px; border-radius: 23px; background-color: #44375B; }
+.space { left: 189px; top: 326px; width: 91px; height: 49px; font-size: 21px; border-radius: 23px; background-color: #302B3D; }
+.lang { left: 283px; top: 326px; width: 60px; height: 49px; font-size: 23px; border-radius: 23px; background-color: #44375B; }
+.del { left: 346px; top: 326px; width: 64px; height: 49px; font-size: 21px; border-radius: 23px; background-color: #44375B; }
+.send { left: 119px; top: 380px; width: 228px; height: 51px; border-radius: 26px; font-size: 27px; font-weight: bold; }
+.flash.ask, .flash.model, .flash.back, .flash.reply, .flash.plus, .flash.send { color: #FFFFFF; background-color: rgba(255,255,255,0.35); }
+
+.home-content { position: absolute; left: 0px; top: 0px; width: 466px; height: 466px; }
+.ask-field, .ask-hit { position: absolute; left: 47px; top: 264px; width: 372px; height: 62px; border-radius: 31px; }
+.ask-field { background-color: #39304D; }
+.ask-hit { background-color: rgba(0,0,0,0); }
+.ask-flower { position: absolute; left: 65px; top: 280px; width: 29px; height: 29px; }
+.ask-text { left: 94px; top: 272px; width: 277px; height: 44px; font-size: 25px; color: #E5D9FF; }
+.ask-arrow { left: 372px; top: 272px; width: 34px; height: 44px; font-size: 26px; border-radius: 21px; background-color: #C6B4FF; color: #24133F; }
+.nav-pill { position: absolute; left: 83px; top: 337px; width: 300px; height: 64px; border-radius: 32px; background-color: #30283F; }
+.nav-item { top: 344px; width: 96px; height: 50px; border-radius: 25px; font-size: 18px; font-weight: bold; }
+.nav-chat { left: 87px; }
+.nav-dialogs { left: 185px; }
+.nav-ideas { left: 283px; }
+.tab-title { left: 122px; top: 66px; width: 222px; height: 42px; font-size: 30px; font-weight: bold; color: #E5D9FF; }
+.tab-flower { position: absolute; left: 215px; top: 32px; width: 36px; height: 36px; }
+.tab-card { left: 70px; width: 326px; height: 44px; border-radius: 22px; background-color: #342C46; font-size: 22px; color: #F6F0FF; }
+.empty-history { left: 93px; top: 180px; width: 280px; height: 50px; font-size: 23px; color: #A8A3BC; }
+.hist-prev, .hist-next { top: 285px; width: 60px; height: 42px; border-radius: 21px; background-color: #44375B; font-size: 27px; color: #E5D9FF; }
+.hist-prev { left: 106px; }
+.hist-next { left: 300px; }
+.hist-counter { left: 169px; top: 287px; width: 128px; height: 38px; font-size: 20px; color: #C8BFDF; }
+.flash.ask-field { background-color: rgba(255,255,255,0.28); }
 </style>
